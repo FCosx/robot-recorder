@@ -29,7 +29,7 @@ A ROS 2 data recorder for robot experiments. Robots send topics to a Raspberry P
 
 **Start with the [Recorder User Manual](docs/user-manual.md) ([中文](docs/user-manual.zh-CN.md)).** It provides copy-and-paste commands for the normal workflow, followed by troubleshooting for special cases:
 
-1. Connect the bundle switch to the robot’s existing switch; preserve its sensor-network settings.
+1. Connect the bundle switch to the robot’s Ethernet port or existing switch; preserve its sensor-network settings.
 2. Start the robot's normal ROS publishers; the installer detects ROS Humble/Jazzy and the initial source domain automatically, without loading a workspace.
 3. Download and run the installer **from GitHub, not the Pi**. It adds only a recorder address if needed, then installs a prebuilt bridge and its automatic startup service.
 4. Open the new **Robot Recorder** application shortcut or `http://192.168.1.182:8080`, the Pi's reserved wired address in the supplied bundle. Select topics and record; inspect, download or delete recordings afterward.
@@ -38,7 +38,7 @@ The Pi must already be configured by the maintainer; the robot needs ROS 2 Humbl
 
 ## Everyday use
 
-Power on the bundle and robot, start the robot's publishers, then open **http://192.168.1.182:8080** in a browser that can reach the Pi over Ethernet or Wi-Fi. Alternatively, connect to the robot's desktop through NoMachine and use its browser. The robot bridge starts automatically and reconnects when the Pi is available; no terminal needs to stay open. A browser-only computer needs no ROS or bridge installation.
+Power on the bundle and robot, then start the publishers. For wired access, open **http://192.168.1.182:8080**; a laptop on the same Wi-Fi as the Pi uses the **Pi’s Wi-Fi IP plus `:8080`**. NoMachine can instead use the robot’s browser. The bridge starts automatically; a browser-only computer needs no ROS or bridge installation.
 
 Downloads go to the computer running the browser: using the robot's browser through NoMachine saves to the robot. To preview or download on your own device, upload from the Pi to the cloud and open the cloud in that device's own browser.
 
