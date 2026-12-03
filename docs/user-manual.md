@@ -12,7 +12,7 @@ Only the **robot publishing ROS topics** needs the bridge setup below. A compute
 
 Power on the router, switch and Pi. Connect the router's **LAN** port, Pi and robot to the same switch. Keep the prepared SSD connected. Wait for the Pi to boot; if it stays at a red power LED, press its power button once.
 
-An operator laptop can connect to the switch or use Wi-Fi that can reach the Pi. It can also use **NoMachine** to access the robot's desktop, as described in step 4; in that case, the laptop only needs a network connection to the robot.
+An operator laptop can connect to the switch, or use the Pi’s Wi-Fi address if both devices are already connected to the same Wi-Fi (see step 4). It can also use **NoMachine** to access the robot's desktop, as described in step 4; in that case, the laptop only needs a network connection to the robot.
 
 Connect the **bundle switch to the robot's existing switch**; the arm, camera and LiDAR keep their existing addresses. The prepared bundle keeps the Pi at **`192.168.1.182`** and limits DHCP to reserved devices, so it does not assign addresses to unfamiliar robot components. **Do not change the robot to DHCP or replace its sensor-network address.** Its existing Wi-Fi/internet connection may stay connected.
 
@@ -43,11 +43,21 @@ The bridge starts automatically at boot, waits for Ethernet and reconnects when 
 
 ### 4. Open the recorder
 
-On the robot, open **Robot Recorder** from the application menu. Alternatively, on any computer that can reach the Pi over Ethernet or Wi-Fi, open:
+**Wired access:** on the robot, open **Robot Recorder** from the application menu. On the robot or an operator laptop with a working wired connection to the bundle, use:
 
 **http://192.168.1.182:8080**
 
-Under **Available topics**, **Robot ROS domain** shows the saved domain that the source bridge listens to. The Pi's receiving domain stays fixed at **1** and has no user selection. Include `http://` and `:8080`. The optional **http://robot-recorder.local:8080** depends on local-name support and may select Wi-Fi; prefer the bundle's wired address. A browser-only computer can bookmark that address and needs no installation.
+**Wi-Fi access from a separate laptop:** if the **Pi and laptop are already connected to the same Wi-Fi**, open `http://PI_WIFI_IP:8080` in the **laptop’s own browser**, replacing `PI_WIFI_IP` with the Pi’s Wi-Fi IPv4 address. The laptop does not need an Ethernet cable. `192.168.1.182` is the Pi’s wired address; use its Wi-Fi address for this option.
+
+To find the Wi-Fi address, run on the **Pi**, in its terminal or an existing SSH session:
+
+```bash
+ip -4 -brief address show dev wlan0
+```
+
+Use the IPv4 address shown, without `/24` (or any other prefix). If no IPv4 address appears, the Pi is not connected to Wi-Fi with an IPv4 address. Guest Wi-Fi or client isolation may block access between devices. Keep the **robot-to-Pi Ethernet/Zenoh data link** connected; this option changes only how the operator accesses the webpage.
+
+Under **Available topics**, **Robot ROS domain** shows the saved domain that the source bridge listens to. The Pi’s receiving domain stays fixed at **1** and has no user selection. Include `http://` and `:8080`. The optional **http://robot-recorder.local:8080** depends on local-name support and may resolve to either interface; use the IP address for your connection. A browser-only computer can bookmark the working address and needs no ROS or bridge installation.
 
 #### Access through NoMachine (optional)
 
