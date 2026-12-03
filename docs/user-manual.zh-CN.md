@@ -14,7 +14,7 @@
 
 操作笔记本可以接入交换机，也可以使用能够访问树莓派的 Wi-Fi。还可按第 4 步通过 **NoMachine** 进入机器人桌面；这种方式只要求笔记本能通过网络连接机器人。
 
-配套路由器已为树莓派的有线网口保留 **`192.168.1.182`**。使用这套设备时，通常无需查找 IP 或登录树莓派。机器人以太网应采用自动获取地址（DHCP），已有的 Wi-Fi 可以保持连接。若机器人必须保留原有的固定有线地址，请先看文末排查，不要直接覆盖原配置。
+将**套装交换机连接到机器人原有的交换机**，机械臂、相机、雷达保留原有地址。已准备好的套装保持树莓派地址 **`192.168.1.182`**，DHCP 仅服务已保留的设备，不给陌生机器人部件分配地址。**不要把机器人改成 DHCP，也不要覆盖其传感器网络地址。** 原有 Wi-Fi 和上网连接可保持。
 
 **先完成桥的安装并启动机器人的话题，再打开录制网页。** 更换路由器或套装地址后，请先按文末“查找树莓派有线地址”查询，并替换命令中的 `192.168.1.182`。
 
@@ -24,16 +24,18 @@
 
 ### 3. 一次安装，并自动检查
 
-机器人需要已安装 ROS 2 **Humble 或 Jazzy**。缺少的依赖需要联网下载；预编译桥本身从树莓派获取。以下命令在**机器人终端**运行，不要在安装命令前加 `sudo`：
+机器人需已有 ROS 2 **Humble 或 Jazzy**、Python 3 和 curl。**首次安装从 GitHub 下载，不从树莓派下载**：安装器会先处理网络连接，再访问树莓派。首次安装需要能访问 GitHub；缺少的 ROS 依赖也需要联网。连接成功后，预编译桥包从树莓派下载。在**机器人终端**使用正常 ROS 用户运行：
 
 ```bash
-curl -q --noproxy '*' -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  http://192.168.1.182:8080/setup/install_robot_bridge.sh \
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/main/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
-bash /tmp/install_robot_bridge.sh --pi-url http://192.168.1.182:8080
+bash /tmp/install_robot_bridge.sh
 ```
 
-按提示输入**机器人的 sudo 密码**。安装器自动选择经过校验的 x86_64 或 ARM64 桥，不需要用户编译。它会显示识别到的 ROS 版本和域。ROS 版本无法唯一确定时会要求选择；无法识别唯一的域时使用 **0**，之后可在任一 UI 中修改。已有安装保留原来的配置和安装目录。
+如有提示，输入**机器人自己的 sudo 密码**。现有有线连接可用时，不修改网络；确有需要时，只在已激活的 **NetworkManager** 以太网配置上增加一个经冲突检查的 IPv4 地址。保留原有的持久和临时 IP、DHCP／手动方式、网关、DNS、Wi-Fi 及 ROS 发布程序，不断开重连网口。新增地址保存到原配置，下次该配置激活时继续使用；原来的自动连接设置不改。
+
+随后自动选择已验证的 x86_64／ARM64 桥，无需编译。安装器显示识别的 ROS 版本和域，保留已有安装的域、自定义桥设置及安装目录。版本不明确时按提示选择；域无法确定时先用 **0**，可稍后在任一 UI 修改。
 
 最后会集中检查以太网、树莓派录制服务、单个修复版桥、助手和话题发现。出现 **FAIL** 时，按提示处理后再录制。仅提示没有话题的 **WARN**，可能只是发布器尚未启动。等待 **Setup complete**；若安装中断，解决报错后，在记录器空闲时重跑同一段命令。
 
@@ -159,18 +161,40 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 第一条可能返回 Wi-Fi 地址，后续使用 **eth0** 行的 IPv4 地址，不带 `/24`。树莓派密码向维护者获取。若名称无法解析，可给**树莓派**接屏幕、键盘，直接运行 `ip -4 -brief address show dev eth0`，或查看路由器租约。eth0 没有地址时，应先检查其有线连接和 DHCP。
 
-### 机器人以太网与树莓派不在同一网段
+### 网络安装需要处理
 
-仅插上网线，不代表两台设备的固定 IP 在同一网段。机器人必须保留原地址时，请网络管理员分配一个树莓派网段内未占用的地址及前缀，再临时追加，保留原地址：
+- **有多个有线网口：**用 `ip -brief link` 确认连到机器人交换机的网口，再指定其名称重跑。下面的 `eno1` 仅为示例：
 
 ```bash
-read -rp '连接交换机的有线网口名: ' LAN_IF
-read -rp '管理员分配的未占用 IPv4 地址/前缀: ' LAN_ADDR
-sudo ip -4 addr add "$LAN_ADDR" dev "$LAN_IF"
-ip -4 route get 192.168.1.182
+bash /tmp/install_robot_bridge.sh --interface eno1
 ```
 
-不要随意猜地址。临时地址重启后失效，需要长期使用时请管理员配置。Wi-Fi 可以保持连接；桥会等到具备直达树莓派的有线路由后启动。
+- **网段冲突、树莓派地址重复或没有空闲地址：**停止安装，请维护者选择不冲突的记录器网段。ARP 只能检查会响应的设备，不能发现已关机设备；仍需遵守现场地址分配规则。
+- **网口不是由 NetworkManager 管理：**安装器停止，不修改其配置。请机器人管理员用现有网络管理方式增加持久的记录器地址，然后重跑。已有直达连接时无需自动改网；不要覆盖 netplan／networkd 文件或传感器地址。
+- **已有直达树莓派的有线路由，但无响应：**检查树莓派电源、SSD、网线和地址；安装器不会靠重复加地址掩盖设备或服务故障。
+- **只查看计划：**`bash /tmp/install_robot_bridge.sh --dry-run`，不应用修改、不重启服务。
+
+安装在完成前失败时，只撤销本次新增的记录器地址；安装成功则保留。自检返回 **2** 表示已安装但需要处理，连接仍保留。备份记录由 root 保存于 `/var/lib/robot-recorder/network/`。以后要移除新增地址，先停止录制和桥，再使用**安装时打印的那份记录路径**：
+
+```bash
+read -rp '安装时打印的网络记录路径: ' NETWORK_RECORD
+sudo python3 -B ~/robot-recorder/tools/robot_network.py --undo "$NETWORK_RECORD"
+```
+
+只移除安装器新增的地址，不覆盖其他设置。自定义安装目录请替换路径；现有网络可用、未新增地址时，不会生成撤销记录。
+
+### 仅用于打开网页的电脑无法连接树莓派
+
+优先通过 NoMachine 使用机器人浏览器（第 4 步）。仅打开网页的 Linux 笔记本也可连接同一有线交换机，从 GitHub 下载**网络助手**，只增加同样受限的记录器地址，不安装 ROS 或桥：
+
+```bash
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.16.0/tools/robot_network.py \
+  -o /tmp/robot_recorder_network.py &&
+python3 -B /tmp/robot_recorder_network.py
+```
+
+同样执行网口和冲突检查。套装仅向已准备／保留的设备提供 DHCP，新笔记本不要依赖自动获得租约。
 
 ### 一条命令集中检查
 
@@ -242,8 +266,8 @@ systemctl --user enable --now robot-recorder-source-bridge.service
 
 ```bash
 read -rp '树莓派有线 IP: ' PI_IP
-curl -q --noproxy '*' -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  "http://$PI_IP:8080/setup/install_robot_bridge.sh" -o /tmp/install_robot_bridge.sh &&
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/main/tools/install_robot_bridge.sh -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh --pi-url "http://$PI_IP:8080" --configure-only
 ```
 

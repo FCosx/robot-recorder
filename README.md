@@ -19,6 +19,8 @@ A ROS 2 data recorder for robot experiments. Robots send topics to a Raspberry P
 
 ## Latest fixes
 
+- GitHub-first setup preserves existing robot IPs, DNS, gateways and Wi-Fi; it adds only a conflict-checked secondary recorder address when needed.
+
 - Persist DDS receive-buffer setup even when a temporary value is already sufficient; the Lenovo robot reconnects after reboot without signing in.
 - Give each bandwidth helper a unique ROS node identity to avoid false robot-disconnection reports.
 - Allow returning to Manual upload when cloud status is unknown or unavailable; enabling Automatic and starting uploads still require cloud access.
@@ -27,12 +29,12 @@ A ROS 2 data recorder for robot experiments. Robots send topics to a Raspberry P
 
 **Start with the [Recorder User Manual](docs/user-manual.md) ([中文](docs/user-manual.zh-CN.md)).** It provides copy-and-paste commands for the normal workflow, followed by troubleshooting for special cases:
 
-1. Connect the robot, prepared Pi and router LAN port to the same Ethernet switch.
+1. Connect the bundle switch to the robot’s existing switch; preserve its sensor-network settings.
 2. Start the robot's normal ROS publishers; the installer detects ROS Humble/Jazzy and the initial source domain automatically, without loading a workspace.
-3. Run the manual's installer once: prebuilt x86_64/ARM64 bridge, automatic ROS settings, startup service and a combined setup check.
+3. Download and run the installer **from GitHub, not the Pi**. It adds only a recorder address if needed, then installs a prebuilt bridge and its automatic startup service.
 4. Open the new **Robot Recorder** application shortcut or `http://192.168.1.182:8080`, the Pi's reserved wired address in the supplied bundle. Select topics and record; inspect, download or delete recordings afterward.
 
-The Pi must already be configured by the maintainer; the robot needs ROS 2 Humble or Jazzy. Missing ROS dependencies require internet access; the bridge package downloads from the Pi. No user compilation is required. Routine local recording does not. You do not need to clone this repository first.
+The Pi must already be configured by the maintainer; the robot needs ROS 2 Humble or Jazzy. First-time setup needs GitHub internet access; missing ROS dependencies also need internet. The bridge package downloads from the Pi after network setup. No user compilation is required. Routine local recording does not need internet access. You do not need to clone this repository first.
 
 ## Everyday use
 

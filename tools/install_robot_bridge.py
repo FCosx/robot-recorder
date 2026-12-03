@@ -35,6 +35,7 @@ ASSETS = {
     'bridge_packages.py': 'tools/bridge_packages.py',
     'check_robot_setup.py': 'tools/check_robot_setup.py',
     'desktop_shortcuts.py': 'tools/desktop_shortcuts.py',
+    'robot_network.py': 'tools/robot_network.py',
 }
 
 
@@ -75,8 +76,13 @@ def read_status(pi_url, opener):
 
 
 def download(pi_url, name, destination, limit=1024 * 1024):
-    request = Request(pi_url + '/setup/' + name)
-    opener = build_opener(ProxyHandler({}))
+    source = os.environ.get('ROBOT_RECORDER_SETUP_SOURCE_URL')
+    if source and name in ASSETS:
+        request = Request(source.rstrip('/') + '/' + ASSETS[name])
+        opener = build_opener()
+    else:
+        request = Request(pi_url + '/setup/' + name)
+        opener = build_opener(ProxyHandler({}))
     size = 0
     with opener.open(request, timeout=30) as response, destination.open('wb') as output:
         for block in iter(lambda: response.read(1024 * 1024), b''):
@@ -219,7 +225,8 @@ def main(argv=None):
             raise ValueError('Run the updated installer once before using --check-only')
         return subprocess.run([sys.executable,'-B',str(check),'--root',str(root),'--pi-url',pi_url]).returncode
     opener = build_opener(ProxyHandler({}))
-    read_status(pi_url, opener)
+    if not args.dry_run:
+        read_status(pi_url, opener)
     plan = robot_environment.detect(root, args.ros_distro, args.domain, args.setup,
                                     args.no_workspaces, choose=choose)
     print(f"ROS {plan['ros_distro']} ({plan['ros_distro_source']}); domain {plan['domain']} ({plan['domain_source']}).", flush=True)

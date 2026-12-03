@@ -14,7 +14,7 @@ Power on the router, switch and Pi. Connect the router's **LAN** port, Pi and ro
 
 An operator laptop can connect to the switch or use Wi-Fi that can reach the Pi. It can also use **NoMachine** to access the robot's desktop, as described in step 4; in that case, the laptop only needs a network connection to the robot.
 
-The supplied router reserves **`192.168.1.182`** for the Pi's Ethernet port. With this bundle, no address discovery or Pi login is normally needed. The robot's Ethernet should use automatic addressing (DHCP). Its existing Wi-Fi may stay connected. If the robot must retain a different fixed Ethernet address, use the troubleshooting section before changing it.
+Connect the **bundle switch to the robot's existing switch**; the arm, camera and LiDAR keep their existing addresses. The prepared bundle keeps the Pi at **`192.168.1.182`** and limits DHCP to reserved devices, so it does not assign addresses to unfamiliar robot components. **Do not change the robot to DHCP or replace its sensor-network address.** Its existing Wi-Fi/internet connection may stay connected.
 
 **Finish the bridge setup and start the robot's publishers before opening the UI.** If using another router or a changed bundle address, first follow “Find the Pi's wired address” below and replace `192.168.1.182` in the commands.
 
@@ -24,16 +24,18 @@ Start its usual sensors/publishers, then run the installer as the **same normal 
 
 ### 3. Install and check the bridge once
 
-ROS 2 **Humble or Jazzy** must already be installed. Missing dependencies need internet access; the prebuilt bridge itself downloads from the Pi. Run on the **robot**, without putting `sudo` before the installer:
+ROS 2 **Humble or Jazzy**, Python 3 and curl must already be available. **Download the installer from GitHub, not from the Pi**: it prepares connectivity before accessing the Pi. First-time setup needs internet access to GitHub and any missing ROS dependencies; the verified prebuilt bridge downloads from the Pi after connection. Run on the **robot**, as the normal ROS user:
 
 ```bash
-curl -q --noproxy '*' -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  http://192.168.1.182:8080/setup/install_robot_bridge.sh \
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/main/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
-bash /tmp/install_robot_bridge.sh --pi-url http://192.168.1.182:8080
+bash /tmp/install_robot_bridge.sh
 ```
 
-Enter the **robot's sudo password** if asked. Setup selects a verified x86_64 or ARM64 bridge; no user compilation is required. It prints the detected ROS version and domain. If the ROS version is ambiguous, it asks you to choose. If no unique domain can be detected, it uses **0**; you can correct this in either UI later. Existing installations retain their saved settings and folder.
+Enter the **robot's sudo password** if asked. A working wired connection is left unchanged. If needed, on an active **NetworkManager** Ethernet profile the installer adds one conflict-checked secondary IPv4 address for the recorder. It preserves existing saved and runtime addresses, DHCP/manual method, gateway, DNS, Wi-Fi and ROS publishers. It does not cycle the connection. The added address is saved for when that profile next activates; the profile's existing automatic-start setting is preserved.
+
+Setup then selects a verified x86_64 or ARM64 bridge; no compilation is required. It prints the ROS version/domain and preserves existing installations' saved domain, custom bridge settings and installation folder. If ROS-version detection is ambiguous, choose the intended version. An unresolved domain defaults to **0** and can be corrected in either UI.
 
 The final check reports Ethernet, the Pi recorder, the single corrected bridge, its helper and visible topics. Follow any **FAIL** instruction before recording. A **WARN** for no topics means the publishers may not be running yet. Wait for **Setup complete**; if interrupted, fix the reported problem and rerun while the recorder is idle.
 
@@ -159,18 +161,40 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 The first command may return Wi-Fi. Use the IPv4 address on the **eth0** line, without `/24`. Ask the maintainer for the Pi password. If the name does not resolve, attach a display/keyboard to the **Pi** and run `ip -4 -brief address show dev eth0`, or use the router's lease list. No eth0 address means its wired connection/DHCP needs attention.
 
-### Robot Ethernet is on a different subnet
+### Network setup needs attention
 
-A cable connection alone does not put fixed addresses on the same subnet. If the robot must retain its existing address, ask the network administrator for an unused address/prefix on the Pi's subnet. Add it temporarily while keeping the original address:
+- **Multiple Ethernet ports:** identify the port connected to the robot switch with `ip -brief link`, then rerun with its name. Example only:
 
 ```bash
-read -rp 'Ethernet interface connected to the switch: ' LAN_IF
-read -rp 'Administrator-assigned unused IPv4 address/prefix: ' LAN_ADDR
-sudo ip -4 addr add "$LAN_ADDR" dev "$LAN_IF"
-ip -4 route get 192.168.1.182
+bash /tmp/install_robot_bridge.sh --interface eno1
 ```
 
-Do not guess an address. This addition is lost after reboot; ask the administrator to make it persistent if needed. Wi-Fi may stay connected. The bridge waits until a direct wired route to the Pi is available.
+- **Subnet overlap, duplicate Pi address, or no free address:** stop and ask the maintainer to select a non-overlapping recorder subnet. ARP checks detect responding devices, not powered-off equipment; follow the site's address allocation rules.
+- **NetworkManager is not managing the active interface:** setup stops without changing it. Ask the robot's administrator to add a persistent secondary address using its existing network manager. Then rerun; an already working direct connection needs no automatic network change. Do not replace netplan/networkd files or sensor addresses.
+- **Pi already has a direct Ethernet route but does not respond:** check Pi power, SSD, cable and address. The installer will not keep adding addresses to hide a service/power problem.
+- **Read-only preview:** `bash /tmp/install_robot_bridge.sh --dry-run` shows the network/ROS plan without applying changes or restarting services.
+
+Only the new recorder address is removed if installation fails before completion. A successful installation keeps it. A self-check exit code **2** means installed but needs attention; its connectivity stays in place. Root-owned records are stored under `/var/lib/robot-recorder/network/`. To remove an address later, stop recording and the bridge first, then use the **exact record path printed by setup**:
+
+```bash
+read -rp 'Network record path printed by setup: ' NETWORK_RECORD
+sudo python3 -B ~/robot-recorder/tools/robot_network.py --undo "$NETWORK_RECORD"
+```
+
+This removes only the installer-added address, preserving other settings. Use your installation folder if different. No record is created when the existing network already works.
+
+### Browser-only computer cannot reach the Pi
+
+Prefer NoMachine and the robot's browser (step 4). A browser-only Linux laptop on the same wired switch can instead download the **network helper only** from GitHub; it adds the same limited secondary address without installing ROS or a bridge:
+
+```bash
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.16.0/tools/robot_network.py \
+  -o /tmp/robot_recorder_network.py &&
+python3 -B /tmp/robot_recorder_network.py
+```
+
+The same interface/conflict checks apply. Only prepared/reserved devices receive DHCP from the bundle; a new laptop should not depend on receiving a lease automatically.
 
 ### Run the combined setup check
 
@@ -242,8 +266,8 @@ A robot ROS-domain change only needs **Apply domain** in either UI. If the Pi's 
 
 ```bash
 read -rp 'Pi wired IP: ' PI_IP
-curl -q --noproxy '*' -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  "http://$PI_IP:8080/setup/install_robot_bridge.sh" -o /tmp/install_robot_bridge.sh &&
+curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/main/tools/install_robot_bridge.sh -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh --pi-url "http://$PI_IP:8080" --configure-only
 ```
 
