@@ -38,7 +38,7 @@ The Pi must already be configured by the maintainer; the robot needs ROS 2 Humbl
 
 ## Everyday use
 
-Power on the bundle and robot, then start the publishers. For wired access, open **http://192.168.1.182:8080**; a laptop on the same Wi-Fi as the Pi uses the **Pi’s Wi-Fi IP plus `:8080`**. NoMachine can instead use the robot’s browser. The bridge starts automatically; a browser-only computer needs no ROS or bridge installation.
+Power on the bundle and robot, then start the publishers. For wired access, open [http://192.168.1.182:8080](http://192.168.1.182:8080); a laptop on the same Wi-Fi as the Pi uses the **Pi’s Wi-Fi IP plus `:8080`**. NoMachine can instead use the robot’s browser. The bridge starts automatically; a browser-only computer needs no ROS or bridge installation.
 
 Downloads go to the computer running the browser: using the robot's browser through NoMachine saves to the robot. To preview or download on your own device, upload from the Pi to the cloud and open the cloud in that device's own browser.
 
@@ -46,7 +46,7 @@ Check **Robot ROS domain** against the robot publishers, then select topics and 
 
 ## Optional cloud access
 
-The cloud website is **https://154.8.234.96**. Upload completed recordings directly from the Pi, then use any internet-connected computer to sign in, preview and download cloud copies. Single-topic and synchronized views share a draggable full-recording timeline. Fast/HD previews are sampled copies; original downloads stay unchanged. Administrators can move cloud recordings to Trash, restore them or permanently delete them. Automatic deletion stays off. Local recording works independently of the cloud.
+The cloud website is [https://154.8.234.96](https://154.8.234.96). Upload completed recordings directly from the Pi, then use any internet-connected computer to sign in, preview and download cloud copies. Single-topic and synchronized views share a draggable full-recording timeline. Fast/HD previews are sampled copies; original downloads stay unchanged. Administrators can move cloud recordings to Trash, restore them or permanently delete them. Automatic deletion stays off. Local recording works independently of the cloud.
 
 Ask the project maintainer for your individual account; login details are shared privately. Follow the [cloud website guide](docs/user-manual.md#cloud-website) ([中文](docs/user-manual.zh-CN.md#云端网页)).
 

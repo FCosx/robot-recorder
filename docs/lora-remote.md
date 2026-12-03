@@ -25,7 +25,7 @@ Downloading requires internet. The maintainer can also supply the installer by U
 
 ## Everyday use
 
-Attach the antenna, plug in the radio, and close other programs using its serial port. Open **Robot Recorder LoRa** from the operator laptop's application menu. The installer creates this shortcut; some desktops also show a desktop copy. It starts the controller in the background and opens **http://127.0.0.1:8081** on that laptop. Opening it again reuses the same controller.
+Attach the antenna, plug in the radio, and close other programs using its serial port. Open **Robot Recorder LoRa** from the operator laptop's application menu. The installer creates this shortcut; some desktops also show a desktop copy. It starts the controller in the background and opens [http://127.0.0.1:8081](http://127.0.0.1:8081) on that laptop. Opening it again reuses the same controller.
 
 If the menu entry is unavailable, run this command; the terminal can then be closed:
 
@@ -69,12 +69,12 @@ After recording finishes, the remote automatically refreshes the list once. When
 
 ## Troubleshooting
 
-- **Serial permission denied:** run `sudo usermod -aG dialout "$USER"`, then log out and back in.
-- **Multiple serial ports:** stop the controller, then run `python3 -B ~/robot-recorder/tools/lora_recorder.py open --port /dev/ttyUSB0`, choosing the correct radio. Use that command again when starting with a non-default port.
-- **Radio not found:** check USB connections and the CH340 driver. BRLTTY may claim the serial interface.
-- **OpenSSL missing:** on Ubuntu, run `sudo apt install openssl`.
-- **Launcher error:** check `journalctl --user -u robot-recorder-lora-remote.service -n 20 --no-pager`. If an older foreground controller is running, stop it with Ctrl+C before opening the new launcher.
-- **No radio reply:** check power, antennas, matching radio settings, and the Pi's recorder/LoRa services.
+- **Serial permission denied**: run `sudo usermod -aG dialout "$USER"`, then log out and back in.
+- **Multiple serial ports**: stop the controller, then run `python3 -B ~/robot-recorder/tools/lora_recorder.py open --port /dev/ttyUSB0`, choosing the correct radio. Use that command again when starting with a non-default port.
+- **Radio not found**: check USB connections and the CH340 driver. BRLTTY may claim the serial interface.
+- **OpenSSL missing**: on Ubuntu, run `sudo apt install openssl`.
+- **Launcher error**: check `journalctl --user -u robot-recorder-lora-remote.service -n 20 --no-pager`. If an older foreground controller is running, stop it with Ctrl+C before opening the new launcher.
+- **No radio reply**: check power, antennas, matching radio settings, and the Pi's recorder/LoRa services.
 
 Share the pairing passcode privately. Do not publish decrypted `remote.json` files or private pre-paired installers. Encrypting a pairing file does not encrypt the radio messages. Range must be tested at the actual location.
 
@@ -111,4 +111,4 @@ After the maintainer configures cloud access, use the controls beside **Refresh 
 - MCAP files are losslessly compressed using indexed Zstandard chunks before upload. Recording takes priority: compression and transfer pause before capture starts and can resume afterward.
 - **Uploaded to cloud** appears after all files pass read-back verification. Originals stay on the Pi until you choose **Delete**. Compression needs temporary free space.
 
-The Pi uploads through its own internet connection; LoRa carries only commands and status. To browse or download cloud copies, open **https://154.8.234.96** on an internet-connected computer and sign in with an individual account supplied privately by the maintainer. See the [cloud website section of the Recorder User Manual](user-manual.md#cloud-website) for account permissions, downloads and troubleshooting. LoRa control itself still needs no site network.
+The Pi uploads through its own internet connection; LoRa carries only commands and status. To browse or download cloud copies, open [https://154.8.234.96](https://154.8.234.96) on an internet-connected computer and sign in with an individual account supplied privately by the maintainer. See the [cloud website section of the Recorder User Manual](user-manual.md#cloud-website) for account permissions, downloads and troubleshooting. LoRa control itself still needs no site network.

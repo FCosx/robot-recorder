@@ -31,11 +31,11 @@ The bridge starts automatically on future boots. You can close the terminal; do 
 
 ### 4. Open the UI after setup finishes
 
-- **On the robot:** open **Robot Recorder** from its application menu, or **http://192.168.1.182:8080**.
-- **On a separate wired laptop:** use that address after establishing its connection to the bundle. If it cannot connect, see Troubleshooting below.
-- **On a separate Wi-Fi laptop:** if the **Pi and laptop are already on the same Wi-Fi**, use `http://PI_WIFI_IP:8080`, replacing `PI_WIFI_IP` with the **Pi’s Wi-Fi address**. No laptop Ethernet cable is needed. `192.168.1.182` is the Pi’s wired address.
+- **On the robot**: open **Robot Recorder** from its application menu, or [http://192.168.1.182:8080](http://192.168.1.182:8080).
+- **On a separate wired laptop**: use that address after establishing its connection to the bundle. If it cannot connect, see Troubleshooting below.
+- **On a separate Wi-Fi laptop**: if the **Pi and laptop are already on the same Wi-Fi**, use `http://PI_WIFI_IP:8080`, replacing `PI_WIFI_IP` with the **Pi’s Wi-Fi address**. No laptop Ethernet cable is needed. `192.168.1.182` is the Pi’s wired address.
 
-- **Through NoMachine:** connect to the robot’s desktop and use its browser; downloads stay on the robot.
+- **Through NoMachine**: connect to the robot’s desktop and use its browser; downloads stay on the robot.
 
 A browser-only laptop needs no ROS or bridge installation. Keep the **robot-to-Pi Ethernet/Zenoh link** connected.
 
@@ -75,7 +75,7 @@ Starting uploads/Automatic requires **Cloud connected**. Stop and return-to-Manu
 
 ## Cloud website
 
-Open **https://154.8.234.96** on any internet-connected device. Ask the maintainer for an individual account; credentials are supplied privately. If prompted at first sign-in, choose a password of at least 12 characters.
+Open [https://154.8.234.96](https://154.8.234.96) on any internet-connected device. Ask the maintainer for an individual account; credentials are supplied privately. If prompted at first sign-in, choose a password of at least 12 characters.
 
 In **Recording library**, search recordings, use **View topics** or **Download bag**, or choose **Preview data**. Select **Single topic** or **Synchronized** (up to four topics), choose image quality, then **Start preview**. Use **Pause/Resume** or drag the timeline; synchronized panels move together.
 
@@ -88,9 +88,9 @@ Use these sections only when needed. Commands marked **robot** run as the bridge
 <details>
 <summary>Wi-Fi, NoMachine or browser connection</summary>
 
-- **Pi Wi-Fi address:** run on the **Pi**: `ip -4 -brief address show dev wlan0`. Use the address without `/24`. No IPv4 address means this option is not ready. Guest Wi-Fi/client isolation may block device-to-device access; same Wi-Fi does not automatically route to the Pi’s wired address.
-- **NoMachine:** with NoMachine installed on both computers, connect to the **robot’s desktop** and open the wired UI in the **robot’s browser**. [NoMachine guide](https://www.nomachine.com/support/documents/getting-started-with-nomachine). Downloads then stay on the robot. For preview/download on your own device, upload to cloud and open the cloud website in your own browser. Closing NoMachine does not stop recording.
-- **Connection test:** on the browser computer (the robot when using NoMachine), run:
+- **Pi Wi-Fi address**: run on the **Pi**: `ip -4 -brief address show dev wlan0`. Use the address without `/24`. No IPv4 address means this option is not ready. Guest Wi-Fi/client isolation may block device-to-device access; same Wi-Fi does not automatically route to the Pi’s wired address.
+- **NoMachine**: with NoMachine installed on both computers, connect to the **robot’s desktop** and open the wired UI in the **robot’s browser**. [NoMachine guide](https://www.nomachine.com/support/documents/getting-started-with-nomachine). Downloads then stay on the robot. For preview/download on your own device, upload to cloud and open the cloud website in your own browser. Closing NoMachine does not stop recording.
+- **Connection test**: on the browser computer (the robot when using NoMachine), run:
 
 ```bash
 ip -4 route get 192.168.1.182
@@ -100,7 +100,7 @@ curl -q --noproxy '*' -fsS --connect-timeout 3 --max-time 6 \
 
 For a Wi-Fi browser, substitute the Pi’s Wi-Fi IP in both commands. Status JSON means the service is reachable. A browser-only **502** may need a proxy bypass for the Pi’s IP. Check Pi power/SSD if the service is unavailable. The local UI has no login; use a trusted LAN.
 
-**Changed Pi wired address:** check the router’s lease list for `robot-recorder`, or run on the robot/laptop:
+**Changed Pi wired address**: check the router’s lease list for `robot-recorder`, or run on the robot/laptop:
 
 ```bash
 timeout 5 getent ahostsv4 robot-recorder.local | awk '{print $1}' | sort -u
@@ -123,11 +123,11 @@ python3 -B /tmp/robot_recorder_network.py
 <details>
 <summary>Installer or network setup fails</summary>
 
-- **GitHub download timeout:** confirm the robot’s internet access and rerun the same step-3 commands. Downloads can fail intermittently; do not change sensor IPs to fix this.
-- **Multiple Ethernet ports:** inspect `ip -brief link`, then rerun with the connected port, for example `bash /tmp/install_robot_bridge.sh --interface eno1`.
-- **Subnet/address conflict:** stop and ask the maintainer for a non-overlapping recorder subnet. ARP cannot detect powered-off static devices.
-- **No active NetworkManager Ethernet profile:** automatic addressing stops unchanged. Ask the robot administrator to configure a secondary address using its existing network manager. Do not overwrite sensor settings.
-- **ROS/domain detection:** use the normal account running the robot’s ROS nodes. Unknown domains default to **0**; correct the value through **Apply domain**. If needed, explicitly choose installed ROS/version, for example:
+- **GitHub download timeout**: confirm the robot’s internet access and rerun the same step-3 commands. Downloads can fail intermittently; do not change sensor IPs to fix this.
+- **Multiple Ethernet ports**: inspect `ip -brief link`, then rerun with the connected port, for example `bash /tmp/install_robot_bridge.sh --interface eno1`.
+- **Subnet/address conflict**: stop and ask the maintainer for a non-overlapping recorder subnet. ARP cannot detect powered-off static devices.
+- **No active NetworkManager Ethernet profile**: automatic addressing stops unchanged. Ask the robot administrator to configure a secondary address using its existing network manager. Do not overwrite sensor settings.
+- **ROS/domain detection**: use the normal account running the robot’s ROS nodes. Unknown domains default to **0**; correct the value through **Apply domain**. If needed, explicitly choose installed ROS/version, for example:
 
 ```bash
 bash /tmp/install_robot_bridge.sh --ros-distro humble --domain 5
@@ -135,7 +135,7 @@ bash /tmp/install_robot_bridge.sh --ros-distro humble --domain 5
 
 Use `jazzy` for Jazzy. This changes the bridge’s listening domain, not the publishers. Standard ROS types are supported; custom types are outside scope. If a prebuilt package is unavailable, contact the maintainer.
 
-**What setup changes:** a working wired connection is left alone; otherwise it adds one checked secondary address, preserving existing IPs, method, gateway, DNS, Wi-Fi and autoconnect. It never cycles the connection. Bundle DHCP serves reserved devices only. The added address persists with its profile; source ROS settings and DDS buffers are saved.
+**What setup changes**: a working wired connection is left alone; otherwise it adds one checked secondary address, preserving existing IPs, method, gateway, DNS, Wi-Fi and autoconnect. It never cycles the connection. Bundle DHCP serves reserved devices only. The added address persists with its profile; source ROS settings and DDS buffers are saved.
 
 `--dry-run` previews changes. Failed setup removes its new address; self-check exit **2** keeps the installed connection for diagnosis. Root-owned rollback records are in `/var/lib/robot-recorder/network/`. To undo an added address, stop recording and the bridge, then use the exact printed record:
 
@@ -192,7 +192,7 @@ systemctl --user disable --now robot-recorder-source-bridge.service
 
 Restore boot startup with `systemctl --user enable --now robot-recorder-source-bridge.service`. Closing the browser or unplugging the bundle does not disable startup. If the bridge fails after reboot, rerun step 3 while idle; do not start another bridge.
 
-**Empty bag:** keep publishers running, SSH to the Pi, then run on the **Pi**:
+**Empty bag**: keep publishers running, SSH to the Pi, then run on the **Pi**:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -211,10 +211,10 @@ A slow/event-driven topic may time out even with a working link. Keep suspicious
 <details>
 <summary>Cloud preview, storage and account help</summary>
 
-- **Upload missing:** confirm **Uploaded to cloud**, then refresh the cloud library. An unfinished upload is not listed as complete. Radio connection does not imply cloud connection. Compression needs temporary Pi space; resume may repeat preparation/checks.
-- **Preview:** Fast caps images at 480×270; HD at 1280×720, preserving aspect ratio without enlarging smaller images. Both are sampled previews; original/downloaded files stay unchanged. First preparation may wait/buffer. **Stop loading** cancels preparation; **Retry preview** retries. Depth uses distance colours; black means no return. PointCloud2 supports 3D rotation/zoom/**Reset view**/**Fit**, with XY fallback; dedicated 2D LaserScan display remains future work.
-- **Cloud storage:** local Delete affects only the Pi copy. Administrators can move cloud recordings to **Trash**, **Restore** them, or confirm **Delete permanently** to free space. Trash still uses storage. Automatic deletion is off; independent bag backups are not promised.
-- **Accounts:** the maintainer creates users in **Users → Create account** and shares temporary passwords privately. Users set their own password at first sign-in. Administrators can reset/delete other accounts; this keeps recordings. The sole administrator uses **Change password** and cannot be deleted/randomly reset. Ordinary users need only their cloud website account, not a server or cloud-provider login.
-- **Website/sign-in failure:** check the full HTTPS address/internet, then ask the maintainer for access or password reset. No special networking client is required.
+- **Upload missing**: confirm **Uploaded to cloud**, then refresh the cloud library. An unfinished upload is not listed as complete. Radio connection does not imply cloud connection. Compression needs temporary Pi space; resume may repeat preparation/checks.
+- **Preview**: Fast caps images at 480×270; HD at 1280×720, preserving aspect ratio without enlarging smaller images. Both are sampled previews; original/downloaded files stay unchanged. First preparation may wait/buffer. **Stop loading** cancels preparation; **Retry preview** retries. Depth uses distance colours; black means no return. PointCloud2 supports 3D rotation/zoom/**Reset view**/**Fit**, with XY fallback; dedicated 2D LaserScan display remains future work.
+- **Cloud storage**: local Delete affects only the Pi copy. Administrators can move cloud recordings to **Trash**, **Restore** them, or confirm **Delete permanently** to free space. Trash still uses storage. Automatic deletion is off; independent bag backups are not promised.
+- **Accounts**: the maintainer creates users in **Users → Create account** and shares temporary passwords privately. Users set their own password at first sign-in. Administrators can reset/delete other accounts; this keeps recordings. The sole administrator uses **Change password** and cannot be deleted/randomly reset. Ordinary users need only their cloud website account, not a server or cloud-provider login.
+- **Website/sign-in failure**: check the full HTTPS address/internet, then ask the maintainer for access or password reset. No special networking client is required.
 
 </details>

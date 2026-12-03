@@ -31,11 +31,11 @@ bash /tmp/install_robot_bridge.sh
 
 ### 4. 安装完成后打开网页
 
-- **在机器人上：**从应用菜单打开 **Robot Recorder**，或访问 **http://192.168.1.182:8080**。
-- **单独用有线笔记本：**与套装建立有线连接后使用同一地址；打不开时看文末排查。
-- **单独用 Wi-Fi 笔记本：**若**树莓派和笔记本已连接同一 Wi-Fi**，在笔记本浏览器打开 `http://PI_WIFI_IP:8080`，把 `PI_WIFI_IP` 换成**树莓派的 Wi-Fi 地址**，笔记本无需插网线。`192.168.1.182` 是树莓派的有线地址。
+- **在机器人上**：从应用菜单打开 **Robot Recorder**，或访问 [http://192.168.1.182:8080](http://192.168.1.182:8080)。
+- **单独用有线笔记本**：与套装建立有线连接后使用同一地址；打不开时看文末排查。
+- **单独用 Wi-Fi 笔记本**：若**树莓派和笔记本已连接同一 Wi-Fi**，在笔记本浏览器打开 `http://PI_WIFI_IP:8080`，把 `PI_WIFI_IP` 换成**树莓派的 Wi-Fi 地址**，笔记本无需插网线。`192.168.1.182` 是树莓派的有线地址。
 
-- **通过 NoMachine：**连接机器人桌面，使用机器人的浏览器；下载文件保存在机器人上。
+- **通过 NoMachine**：连接机器人桌面，使用机器人的浏览器；下载文件保存在机器人上。
 
 仅打开网页的电脑不需要安装 ROS 或桥。**机器人到树莓派的以太网／Zenoh 数据链路仍需连接。**
 
@@ -75,7 +75,7 @@ ssh -tt recorder@192.168.1.182 'sudo poweroff'
 
 ## 云端网页
 
-在任何能上网的设备打开 **https://154.8.234.96**。向维护者申请个人账号，登录资料私下提供。首次登录若提示修改密码，请设置至少 12 个字符的新密码。
+在任何能上网的设备打开 [https://154.8.234.96](https://154.8.234.96)。向维护者申请个人账号，登录资料私下提供。首次登录若提示修改密码，请设置至少 12 个字符的新密码。
 
 在 **Recording library** 搜索录制，使用 **View topics** 或 **Download bag**。**Preview data** 可选 **Single topic** 或 **Synchronized**（最多四话题），选择画质后点击 **Start preview**。用 **Pause/Resume** 或拖动时间轴查看，同步面板一起更新。
 
@@ -88,9 +88,9 @@ ssh -tt recorder@192.168.1.182 'sudo poweroff'
 <details>
 <summary>Wi-Fi、NoMachine 或网页连接</summary>
 
-- **查 Pi Wi-Fi 地址：**在**树莓派**运行 `ip -4 -brief address show dev wlan0`，使用地址时去掉 `/24`。没有 IPv4 地址时，此方式尚不可用。访客 Wi-Fi／客户端隔离可能阻止互访；同一 Wi-Fi 不代表能访问 Pi 的有线地址。
-- **NoMachine：**两台电脑已安装 NoMachine 后，连接**机器人桌面**，用**机器人的浏览器**打开有线网页。[NoMachine 指南](https://www.nomachine.com/support/documents/getting-started-with-nomachine)。此时下载存在机器人上；希望在自己设备预览／下载，可上传云端后用自己设备的浏览器访问。关闭 NoMachine 不会停止录制。
-- **测试连接：**在运行浏览器的电脑上执行；通过 NoMachine 时即**机器人**：
+- **查 Pi Wi-Fi 地址**：在**树莓派**运行 `ip -4 -brief address show dev wlan0`，使用地址时去掉 `/24`。没有 IPv4 地址时，此方式尚不可用。访客 Wi-Fi／客户端隔离可能阻止互访；同一 Wi-Fi 不代表能访问 Pi 的有线地址。
+- **NoMachine**：两台电脑已安装 NoMachine 后，连接**机器人桌面**，用**机器人的浏览器**打开有线网页。[NoMachine 指南](https://www.nomachine.com/support/documents/getting-started-with-nomachine)。此时下载存在机器人上；希望在自己设备预览／下载，可上传云端后用自己设备的浏览器访问。关闭 NoMachine 不会停止录制。
+- **测试连接**：在运行浏览器的电脑上执行；通过 NoMachine 时即**机器人**：
 
 ```bash
 ip -4 route get 192.168.1.182
@@ -100,7 +100,7 @@ curl -q --noproxy '*' -fsS --connect-timeout 3 --max-time 6 \
 
 Wi-Fi 访问时，两条命令均换成 Pi 的 Wi-Fi IP。返回状态 JSON 表示服务可达。仅浏览器出现 **502** 时，可为 Pi IP 设置代理直连。服务不可用时检查 Pi 电源和 SSD。本地网页无登录验证，仅用于可信局域网。
 
-**Pi 有线地址改变：**先看路由器租约中的 `robot-recorder`，或在机器人／笔记本执行：
+**Pi 有线地址改变**：先看路由器租约中的 `robot-recorder`，或在机器人／笔记本执行：
 
 ```bash
 timeout 5 getent ahostsv4 robot-recorder.local | awk '{print $1}' | sort -u
@@ -123,11 +123,11 @@ python3 -B /tmp/robot_recorder_network.py
 <details>
 <summary>安装器或网络配置失败</summary>
 
-- **GitHub 下载超时：**确认机器人能联网，再重跑第 3 步相同命令。下载可能间歇失败，不要因此修改传感器 IP。
-- **多个有线网口：**用 `ip -brief link` 查名称，再指定连接套装的网口，例如 `bash /tmp/install_robot_bridge.sh --interface eno1`。
-- **网段／地址冲突：**停止安装，请维护者选择不冲突的记录器网段；ARP 无法发现已关机的静态地址设备。
-- **无活动 NetworkManager 以太网配置：**自动改网停止，不覆盖原配置。请机器人管理员用现有网络管理方式添加第二地址，保留传感器设置。
-- **ROS／域识别：**使用运行机器人 ROS 程序的普通账号。域无法识别时默认 **0**，可通过 **Apply domain** 修改。必要时指定已安装版本和域，例如：
+- **GitHub 下载超时**：确认机器人能联网，再重跑第 3 步相同命令。下载可能间歇失败，不要因此修改传感器 IP。
+- **多个有线网口**：用 `ip -brief link` 查名称，再指定连接套装的网口，例如 `bash /tmp/install_robot_bridge.sh --interface eno1`。
+- **网段／地址冲突**：停止安装，请维护者选择不冲突的记录器网段；ARP 无法发现已关机的静态地址设备。
+- **无活动 NetworkManager 以太网配置**：自动改网停止，不覆盖原配置。请机器人管理员用现有网络管理方式添加第二地址，保留传感器设置。
+- **ROS／域识别**：使用运行机器人 ROS 程序的普通账号。域无法识别时默认 **0**，可通过 **Apply domain** 修改。必要时指定已安装版本和域，例如：
 
 ```bash
 bash /tmp/install_robot_bridge.sh --ros-distro humble --domain 5
@@ -135,7 +135,7 @@ bash /tmp/install_robot_bridge.sh --ros-distro humble --domain 5
 
 Jazzy 使用 `jazzy`。这里只改变桥监听的域，不改发布器。支持标准 ROS 类型，自定义类型不在支持范围；没有兼容预编译包时联系维护者。
 
-**安装器的改动范围：**已有直达有线连接可用则不改网，否则只增加一个经检查的第二地址，保留原 IP、方式、网关、DNS、Wi-Fi 及自动连接设置，不断开重连。套装 DHCP 只服务保留设备。新增地址随配置保存，源域和 DDS 缓冲设置也会保存。
+**安装器的改动范围**：已有直达有线连接可用则不改网，否则只增加一个经检查的第二地址，保留原 IP、方式、网关、DNS、Wi-Fi 及自动连接设置，不断开重连。套装 DHCP 只服务保留设备。新增地址随配置保存，源域和 DDS 缓冲设置也会保存。
 
 `--dry-run` 只查看计划。安装失败撤销新增地址；自检返回 **2** 时保留已安装连接以便排查。root 撤销记录位于 `/var/lib/robot-recorder/network/`。以后需移除新增地址时，先停止录制和桥，使用安装时打印的准确路径：
 
@@ -192,7 +192,7 @@ systemctl --user disable --now robot-recorder-source-bridge.service
 
 以后用 `systemctl --user enable --now robot-recorder-source-bridge.service` 恢复自启。关闭网页或拔掉套装不会取消自启。重启后连接失败时，在空闲时重跑第 3 步，不要再开第二个桥。
 
-**空 bag：**保持发布程序运行，SSH 登录 Pi 后，在 **Pi** 执行：
+**空 bag**：保持发布程序运行，SSH 登录 Pi 后，在 **Pi** 执行：
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -211,10 +211,10 @@ timeout 10 env -u ROS_LOCALHOST_ONLY \
 <details>
 <summary>云端预览、存储与账号帮助</summary>
 
-- **找不到上传：**确认 **Uploaded to cloud** 后刷新云端；未完成的上传不算完整录制。无线电正常不等于云端可达。压缩需 Pi 临时空间，恢复上传可能重复准备／校验。
-- **预览：**Fast 最大 480×270，HD 最大 1280×720，保持比例、不放大小图；均为抽样副本，原文件／下载不变。首次准备可能等待／缓冲。**Stop loading** 取消准备，**Retry preview** 重试。深度图按距离着色，黑色为无返回；PointCloud2 支持 3D 旋转／缩放／**Reset view**／**Fit**，不支持时回退 XY。专用 2D LaserScan 显示仍待开发。
-- **云端空间：**本地 Delete 仅删 Pi 副本。管理员可将云端录制移入 **Trash**、**Restore** 恢复，或确认 **Delete permanently** 后释放空间；回收站仍占空间。自动删除关闭，尚无独立 bag 备份承诺。
-- **账号：**维护者在 **Users → Create account** 创建用户，临时密码私下交付，用户首次登录改密。管理员可重置／删除其他账号，录制保留；唯一管理员使用 **Change password**，不能删除／随机重置。普通用户只需云端网页账号，无需服务器或云服务商控制台账号。
-- **网页／登录失败：**检查完整 HTTPS 地址和互联网连接，再请维护者协助或重置密码；无需额外网络客户端。
+- **找不到上传**：确认 **Uploaded to cloud** 后刷新云端；未完成的上传不算完整录制。无线电正常不等于云端可达。压缩需 Pi 临时空间，恢复上传可能重复准备／校验。
+- **预览**：Fast 最大 480×270，HD 最大 1280×720，保持比例、不放大小图；均为抽样副本，原文件／下载不变。首次准备可能等待／缓冲。**Stop loading** 取消准备，**Retry preview** 重试。深度图按距离着色，黑色为无返回；PointCloud2 支持 3D 旋转／缩放／**Reset view**／**Fit**，不支持时回退 XY。专用 2D LaserScan 显示仍待开发。
+- **云端空间**：本地 Delete 仅删 Pi 副本。管理员可将云端录制移入 **Trash**、**Restore** 恢复，或确认 **Delete permanently** 后释放空间；回收站仍占空间。自动删除关闭，尚无独立 bag 备份承诺。
+- **账号**：维护者在 **Users → Create account** 创建用户，临时密码私下交付，用户首次登录改密。管理员可重置／删除其他账号，录制保留；唯一管理员使用 **Change password**，不能删除／随机重置。普通用户只需云端网页账号，无需服务器或云服务商控制台账号。
+- **网页／登录失败**：检查完整 HTTPS 地址和互联网连接，再请维护者协助或重置密码；无需额外网络客户端。
 
 </details>
