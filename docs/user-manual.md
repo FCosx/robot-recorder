@@ -1,22 +1,22 @@
-# Robot Recorder User Manual
+# SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md)
+**English** | [简体中文](user-manual.zh-CN.md) · v0.17.0
 
-The **robot publishes topics**, the **Pi records to its SSD**, and a **browser controls recording**. This guide assumes a prepared Pi/router/switch bundle and a robot with ROS 2 **Humble or Jazzy**, Python 3 and curl. First-time installation needs internet access; routine local recording does not.
+The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
 ## First-time setup
 
-### 1. Connect and power on
+### 1. Connect the bundle
 
-Keep the Pi’s SSD connected. Power on the Pi, router and switch. Connect the bundle switch to the **robot’s Ethernet port or existing switch**; use the router’s **LAN** port. Keep the robot’s existing IP addresses and Wi-Fi settings. If the Pi stays red, press its power button once.
+Connect the SSD to the Pi and the router’s **LAN** port to the switch. Connect the switch to the robot’s Ethernet port or its existing switch. Power on the bundle and check the Pi’s green LED. Keep existing sensor addresses and Wi-Fi settings.
 
 ### 2. Start the robot’s publishers
 
-Start the robot’s normal sensor/ROS programs and leave them running.
+Start the normal sensors and ROS 2 applications. Leave them running for domain detection. Setup needs Humble or Jazzy, Python 3, curl and internet access on the robot.
 
-### 3. Install the bridge on the robot
+### 3. Install the bridge once on each robot
 
-In the **robot’s terminal**, run as its normal ROS user. Download from **GitHub**, not the Pi:
+Use the robot’s regular ROS account. Download the installer from **GitHub** in a terminal on the robot. If upgrading an older installation, repeat this step once while idle.
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
@@ -25,61 +25,47 @@ curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
 bash /tmp/install_robot_bridge.sh
 ```
 
-Enter the **robot’s sudo password** if asked. The installer detects ROS/domain, prepares the connection and installs a prebuilt bridge. No compilation or workspace setup is needed. Wait for **Setup complete**; resolve any **FAIL** first.
+Enter the robot’s sudo password if prompted. Wait for **Setup complete** and resolve any **FAIL** below. The installer detects ROS and the domain (fallback 0), installs a prebuilt bridge and registers the robot. The service starts at boot. Close the terminal. No workspace setup or repeat installation is needed for normal use.
 
-The bridge starts automatically on future boots. You can close the terminal; do not start a second bridge.
+### 4. Open the recorder after setup
 
-### 4. Open the UI after setup finishes
+- **Robot or wired laptop** — open [192.168.1.182:8080](http://192.168.1.182:8080/) on the bundle network. The robot also has a **Robot Recorder** menu shortcut.
+- **Wi-Fi laptop or phone** — if the Pi and device share a Wi-Fi network that allows peer access, use `http://PI_WIFI_IP:8080/` with the Pi’s Wi-Fi address. `192.168.1.182` is its wired address.
+- **NoMachine** — use the robot’s browser through its remote desktop. Downloads stay on the robot.
 
-- **On the robot**: open **Robot Recorder** from its application menu, or [http://192.168.1.182:8080](http://192.168.1.182:8080).
-- **On a separate wired laptop**: use that address after establishing its connection to the bundle. If it cannot connect, see Troubleshooting below.
-- **On a separate Wi-Fi laptop**: if the **Pi and laptop are already on the same Wi-Fi**, use `http://PI_WIFI_IP:8080`, replacing `PI_WIFI_IP` with the **Pi’s Wi-Fi address**. No laptop Ethernet cable is needed. `192.168.1.182` is the Pi’s wired address.
+Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.
 
-- **Through NoMachine**: connect to the robot’s desktop and use its browser; downloads stay on the robot.
+## Record
 
-A browser-only laptop needs no ROS or bridge installation. Keep the **robot-to-Pi Ethernet/Zenoh link** connected.
+1. **Available topics** automatically shows the only online registered robot. When prompted, choose one under **Robot**. Both interfaces control the same source. To change robots, finish recording first.
+2. Check **Robot ROS domain**. If needed, enter the publishers’ domain and choose **Apply domain** while idle. It is saved for that robot. The Pi stays on domain 1.
+3. Use **Refresh topics** for a fresh bandwidth estimate. Select topics. Optionally set a size or time limit in **Split MCAP files**. Leave both blank for one file.
+4. When **Ready to record** appears, select **Begin recording**. Choose **Stop recording** to finish. Wait for finalization.
+5. In **Recordings**, use **View topics** for counts and rates or **Download** for a TAR file on the browser device. **Delete** permanently removes the local copy.
 
-## Everyday recording
+**If the robot disconnects**, the Pi blocks new starts once it detects the outage. The topic list refreshes automatically after reconnection. An active recording stays on the same robot and can still be stopped. Data missed during the outage cannot be recovered. Check the recording warning before using the bag.
 
-After setup, power on the bundle and robot, start the publishers, then open the UI.
+## Safe shutdown
 
-1. Wait for **Ready to record**. Check **Robot ROS domain**; if wrong, enter the publishers’ domain and click **Apply domain** while idle. The value is saved across reboots.
-2. Click **Refresh topics** and select topics. Optionally set a file size/time under **Split MCAP files**; leave both blank for one file.
-3. Click **Begin recording**.
-4. Click **Stop recording** and wait for finalization before disconnecting anything.
-5. Use **View topics** for counts/rates, **Download** for a TAR copy, or **Delete** to permanently remove the Pi copy. Downloads go to the **computer running the browser**.
-
-### Shut down safely
-
-Finish recording and transfers. From a computer that can reach the Pi, run:
+Finish recording and transfers. From a computer that can reach the Pi, run
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
 ```
 
-For Wi-Fi access, substitute the Pi’s Wi-Fi IP. Ask the maintainer for the Pi password. Wait for shutdown to finish before removing power.
+For Wi-Fi, substitute the Pi’s Wi-Fi address. Ask the maintainer for the Pi password. Wait for shutdown to finish before removing power.
 
-## Optional enhancement: LoRa control
+## Optional LoRa control
 
-Follow the [LoRa Remote Guide](lora-remote.md). It provides remote topic selection, Start/Stop and status without a Pi IP or site-network connection on the remote laptop. Sensor data still travels over the robot-to-Pi link; LoRa carries no bags.
+The [LoRa guide](lora-remote.md) covers control and status without an IP connection from the operator to the Pi. The sensor stream still uses Ethernet.
 
-## Optional cloud upload
+## Cloud library
 
-In **Recordings on the recorder**, beside **Refresh recordings**:
-
-- **Manual upload** is the default: choose **Upload to cloud** on a completed recording.
-- **Automatic upload** requires confirmation and uploads completed recordings while idle, including older ones.
-- **Stop uploads** cancels compression/transfer/queued work and returns to Manual; **Resume upload** continues a recording’s upload.
-
-Starting uploads/Automatic requires **Cloud connected**. Stop and return-to-Manual remain available when cloud access fails, provided the recorder/radio link works. The Pi needs its own internet connection. Uploads use lossless MCAP compression; recording takes priority. **Uploaded to cloud** confirms verification; the local original remains until you delete it.
-
-## Cloud website
-
-Open [https://154.8.234.96](https://154.8.234.96) on any internet-connected device. Ask the maintainer for an individual account; credentials are supplied privately. If prompted at first sign-in, choose a password of at least 12 characters.
-
-In **Recording library**, search recordings, use **View topics** or **Download bag**, or choose **Preview data**. Select **Single topic** or **Synchronized** (up to four topics), choose image quality, then **Start preview**. Use **Pause/Resume** or drag the timeline; synchronized panels move together.
-
-Downloads go to the device running the browser. Extract the TAR and keep `metadata.yaml` with every referenced `.mcap` segment. Sign out on shared computers.
+- In **Recordings**, check **Cloud connected** and the route. The Pi prefers the router and can fall back to connected Wi-Fi when the router has no internet. The robot link stays wired.
+- **Manual upload** is the default. Choose **Upload to cloud** for a finished bag. Confirm **Automatic upload** to also upload earlier pending bags while idle. **Stop uploads** returns to manual mode. **Resume upload** restarts pending work.
+- The Pi compresses losslessly and gives recording priority. Wait for **Uploaded to cloud** before deleting any local copy.
+- Sign in to [SNAP Cloud](https://154.8.234.96/) with an account supplied privately. Filter by date or tags. Use **Preview** for one topic or up to four synchronized topics. Drag the timeline to inspect an event. Edit tags via the recording menu. Where enabled, **Quick Summary** generates a draft on request. Check it against the recording.
+- **Download bag** saves a TAR on the browser device. Extract it with `metadata.yaml` and all referenced `.mcap` files together. Sign out on shared devices.
 
 ## Troubleshooting
 
@@ -113,7 +99,7 @@ A wired **browser-only** Linux laptop without a recorder address can use this ne
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.16.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.17.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```
@@ -174,7 +160,7 @@ journalctl --user -u robot-recorder-source-bridge.service -n 30 --no-pager
 pgrep -af '[z]enoh-bridge-ros2dds'
 ```
 
-Expect one `zenoh-bridge-ros2dds-fixed`. Stop old/manual duplicates; do not launch `/usr/bin/zenoh-bridge-ros2dds` alongside it. On the **Pi**, `systemctl is-active robot-recorder-bridge.service robot-recorder.service` should show two `active` lines.
+**Paired and on standby** is expected on an unselected robot. Only the selected robot should run one `zenoh-bridge-ros2dds-fixed`. Check **Robot** in the UI before restarting anything. On the Pi, `systemctl is-active snap-source-gate.service robot-recorder-bridge.service robot-recorder.service` should return three `active` lines. Do not run a second bridge.
 
 While idle, choose the needed action below; do not run them all:
 

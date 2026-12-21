@@ -1,0 +1,26 @@
+[Unit]
+Description=SNAP selected robot input on TCP 7447
+After=network.target
+Before=robot-recorder-bridge.service robot-recorder.service
+
+[Service]
+Type=notify
+DynamicUser=yes
+Group=recorder
+RuntimeDirectory=snap-source
+RuntimeDirectoryMode=0750
+WorkingDirectory=/
+ExecStart=/opt/robot-recorder/current/robot-recorder source-gate
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictSUIDSGID=yes
+Restart=on-failure
+RestartSec=2
+TimeoutStartSec=10

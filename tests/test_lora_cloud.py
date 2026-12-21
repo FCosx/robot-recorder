@@ -5,7 +5,8 @@ import tempfile
 import time
 import unittest
 from lora.agent import Agent, Journal
-from lora.protocol import (CLOUD_PHASES, CLOUD_REACH, CLOUD_TELEMETRY, MAX_FRAME, Op, Request,
+from lora.protocol import (CLOUD_PHASES, CLOUD_REACH, CLOUD_TELEMETRY, DOMAIN_STATUS_REQUEST,
+                           UPLINK_STATUS_REQUEST, MAX_FRAME, Op, Request,
                            Response, Result, ZERO, recording_token)
 from lora.remote import Remote
 
@@ -41,6 +42,29 @@ class RadioCloudTests(unittest.TestCase):
         decoded=Response.decode(frame,KEY).as_dict()
         self.assertEqual(decoded['cloud']['mode'],'manual');self.assertEqual(decoded['cloud']['state'],'paused')
         self.assertEqual(decoded['cloud']['progress'],75)
+    def test_uplink_bits_are_opt_in_and_preserve_domain_and_frame_length(self):
+        self.api.value.update(name='r'*48, robot_domain={'domain':7,'revision':2,'connected':True})
+        for path in ('wifi','router',None):
+            self.api.value['cloud'].update(uplink=path,mode='automatic',queued=1,state='uploading',progress=44)
+            old=self.agent.handle(Request(Op.STATUS,5,data=DOMAIN_STATUS_REQUEST))
+            self.assertIsNone(old.as_dict()['cloud']['uplink'])
+            frame=self.agent.handle(Request(Op.STATUS,6,data=UPLINK_STATUS_REQUEST)).encode(KEY)
+            self.assertEqual(len(frame),len(old.encode(KEY)))
+            self.assertLessEqual(len(frame),MAX_FRAME)
+            self.remote.accept_snapshot(Response.decode(frame,KEY))
+            cloud=self.remote.status()['cloud']
+            self.assertEqual(cloud['uplink'],path)
+            self.assertEqual((cloud['mode'],cloud['queued'],cloud['progress']),('automatic',1,44))
+            self.assertEqual(self.remote.robot_domain['domain'],7)
+        self.api.value['cloud'].update(reachable='unreachable',uplink='wifi')
+        self.assertIsNone(self.agent.handle(Request(Op.STATUS,7,data=UPLINK_STATUS_REQUEST)).as_dict()['cloud']['uplink'])
+
+    def test_old_agent_no_domain_reply_falls_back_to_domain_request(self):
+        remote=Remote(KEY,Path(self.temp.name)/'old.sqlite','unused')
+        self.assertEqual(remote.status_request,UPLINK_STATUS_REQUEST)
+        remote.accept_snapshot(self.agent.handle(Request(Op.STATUS,1)))
+        self.assertEqual(remote.status_request,DOMAIN_STATUS_REQUEST)
+        self.assertIsNone(remote.cloud['uplink'])
     def test_upload_and_mode_are_fresh_idempotent_actions(self):
         self.agent.recording_transfers[Op.RECORDINGS]={'revision':b'list-rev','created':1000,
                                                      'value':{'r':[['recording-test',42,None,2,20]]}}

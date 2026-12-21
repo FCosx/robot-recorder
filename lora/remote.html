@@ -1,160 +1,367 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robot Recorder · LoRa Remote</title><style>
-    :root { font: 16px system-ui, sans-serif; color: #17212b; background: #f5f7f9; }
-    body { max-width: 900px; margin: 0 auto; padding: 24px; }
-    h1 { margin-bottom: 4px; }
-    h2 { font-size: 1.2rem; margin-top: 0; }
-    .muted { color: #596775; }
-    .card { background: white; padding: 20px; margin: 18px 0; border: 1px solid #dce3e9; border-radius: 12px; }
-    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    button, a.download { border: 0; border-radius: 8px; padding: 10px 14px; background: #174d80; color: white; cursor: pointer; font: inherit; text-decoration: none; transition: transform .12s ease, filter .12s ease; }
-    button.secondary { color: #174d80; background: #e9f1f8; }
-    button.stop { background: #b22222; }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    button:active:not(:disabled), a.download:active { transform: translateY(2px); filter: brightness(.9); }
-    button:focus-visible, a.download:focus-visible { outline: 3px solid #e59a2f; outline-offset: 2px; }
-    button.is-busy:disabled, button.is-success:disabled, button.is-error:disabled { opacity: 1; }
-    button.is-busy { cursor: progress; }
-    button.is-busy::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.1em; animation: spin .7s linear infinite; }
-    button.is-success, a.download.is-success { background: #18734a; color: white; }
-    button.is-error { background: #a01818; color: white; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { button.is-busy::before { animation: none; } }
-    .topic { display: block; padding: 9px 4px; border-bottom: 1px solid #edf0f2; overflow-wrap: anywhere; }
-    .topic small { color: #596775; margin-left: 8px; }
-    .topic-rate { margin-left:auto;white-space:nowrap;color:#174d80;font-size:.85rem;font-variant-numeric:tabular-nums; }
-    #topic-list label { display:flex;align-items:center;gap:8px; }
-    .topic-list { max-height:300px; overflow-y:auto; }
-    #bandwidth-note { font-size:.85rem;margin:8px 0; }
-    .recording { border-top: 1px solid #edf0f2; padding: 12px 0; }
-    .recording:first-child { border-top: 0; }
-    .recording-title { font-weight: 650; overflow-wrap: anywhere; }
-    .recording-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 5px; font-size: .85rem; font-weight: 650; color: #744600; background: #fff2d6; }
-    .recording-badge.error { color: #a01818; background: #fdeaea; }
-    .bag-topic-panel { margin-top: 12px; padding: 16px; border: 1px solid #cbd9e6; border-radius: 10px; background: #f8fbfe; }
-    .bag-topic-panel h3 { margin: 0 0 10px; font-size: 1.05rem; }
-    .bag-topic-overview { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; }
-    .bag-topic-overview span { display: flex; flex-direction: column; gap: 3px; min-width: 130px; padding: 10px 12px; border: 1px solid #dce5ed; border-radius: 8px; background: white; }
-    .bag-topic-overview small { color: #596775; }
-    .bag-topic-overview strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-    .bag-topic-table-wrap { overflow-x: auto; }
-    .bag-topic-table { width: 100%; border-collapse: collapse; text-align: left; }
-    .bag-topic-table th, .bag-topic-table td { padding: 10px 12px; border-bottom: 1px solid #dce5ed; vertical-align: top; }
-    .bag-topic-table th { color: #435364; font-size: .9rem; white-space: nowrap; }
-    .bag-topic-table td:first-child { font-weight: 650; overflow-wrap: anywhere; }
-    .bag-topic-table td:nth-child(2), .bag-topic-table td:nth-child(3) { font-size: 1.1rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .bag-topic-table td:last-child { color: #596775; overflow-wrap: anywhere; }
-    .bag-topic-panel details { margin-top: 14px; }
-    .split-options { margin: 16px 0; padding: 12px 14px; border: 1px solid #dce3e9; border-radius: 8px; }
-    .split-options legend { font-weight: 650; }
-    .split-options label { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .split-options input { width: 105px; padding: 8px; font: inherit; }
-    .split-options p { margin: 10px 0 0; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #eef2f5; padding: 14px; border-radius: 8px; }
-    #message { min-height: 1.5em; }
-    .error { color: #a01818; }
-    .connection-warning { color:#744600; background:#fff2d6; border-radius:5px; padding:6px 10px; margin:6px 0; font-size:.85rem; }
-    .health { overflow-wrap: anywhere; white-space: pre-wrap; margin-top: 14px; padding: 12px; border-radius: 8px; background: #eef2f5; }
-    .health.warning { color: #744600; background: #fff2d6; }
-    .health.error { color: #a01818; background: #fdeaea; }
-    .health.ok { color: #174d80; background: #e9f1f8; }
-    .health ul { margin: 8px 0 0; padding-left: 22px; }
-    .health-note { display: block; margin-top: 4px; }
-    .recorder-status { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 10px; padding: 10px 14px; border: 2px solid #cbd5df; border-radius: 9px; background: #f1f5f9; }
-    .recorder-status strong { font-size: 1.15rem; line-height: 1.2; }
-    .recorder-status span { color: #435364; font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
-    .recorder-status.is-ready { border-color: #62a67f; background: #e9f6ed; color: #155b34; }
-    .recorder-status.is-ready span { color: #245e3d; }
-    .recorder-status.is-recording { border-color: #c53b32; background: #fff1ef; color: #8c211c; }
-    .recorder-status.is-stopping { border-color: #bd8329; background: #fff5df; color: #744600; }
-    .recorder-status.is-blocked, .recorder-status.is-offline { border-color: #bd5b54; background: #fdeaea; color: #8f2424; }
-    .recording-timer { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; width: min(100%, 420px); margin: 16px 0; padding: 16px 20px; border: 2px solid #c53b32; border-radius: 12px; color: #8c211c; background: #fff1ef; }
-    .recording-timer[hidden] { display: none; }
-    .recording-timer.is-stopping { border-color: #bd8329; color: #744600; background: #fff5df; }
-    .timer-heading { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-    .timer-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-    .timer-value { font-size: clamp(2.25rem, 7vw, 3.5rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: .02em; }
-    .storage-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
-    .storage-metric { padding: 10px 14px; border: 2px solid #bbd7c5; border-radius: 9px; background: #f0f8f3; color: #155b34; }
-    .storage-metric.is-bag { border-color: #bfd1e4; background: #f0f6fc; color: #174d80; }
-    .storage-metric.is-bag.is-active { border-color: #3979b5; background: #e6f1fc; }
-    .storage-metric.is-warning { border-color: #bd8329; background: #fff5df; color: #744600; }
-    .storage-metric.is-critical { border-color: #bd5b54; background: #fdeaea; color: #8f2424; }
-    .storage-label { display: block; font-size: .875rem; font-weight: 650; }
-    .storage-value { display: block; margin: 4px 0; font-size: clamp(1.5rem, 3vw, 1.75rem); line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; }
-    .storage-detail { display: block; color: #435364; font-size: .8rem; }
-    .storage-meter[hidden] { display: none; }
-    .storage-meter { display: block; width: 100%; height: 8px; margin-top: 6px; }
-    .storage-notice { margin: 6px 0 0; font-size: .8rem; font-weight: 650; }
-    @media (max-width: 520px) { .storage-metrics { grid-template-columns: 1fr; } }
-    kbd { font: inherit; background: #eef2f5; border-radius: 4px; padding: 1px 5px; }
-
-.badge{padding:4px 9px;border-radius:20px;font-size:.85rem;background:#eef2f5;color:#596775}.badge.good{background:#e9f6ed;color:#155b34}.badge.bad{background:#fff2d6;color:#744600}
-#notice{min-height:1.5em;margin-bottom:0}.warning{color:#744600}#warning,#browser-error{margin-bottom:0}
-.topic-list label{display:flex;gap:9px;padding:9px 4px;border-bottom:1px solid #edf0f2;overflow-wrap:anywhere}.topic-list input{flex-shrink:0;margin-top:4px}
-.recording-meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.85rem;margin:6px 0 10px;color:#596775}.recording-actions{display:flex;gap:10px}.recording-actions button{padding:8px 12px}
-#recordings-progress,#topic-progress,#age,#cpu-temp{font-size:.875rem}#recordings-progress{min-height:1.3em}summary{cursor:pointer}.card h2{margin-bottom:0}.card>h2{margin-bottom:12px}.bag-topic-panel p{margin:0 0 10px}.recording-title{margin:0}.bag-topic-table{font-size:.9rem}footer{font-size:.8rem;color:#596775;margin:18px 0}footer p{margin:6px 0}
-.status-updates{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}.status-updates #cpu-temp{font-weight:650;color:#435364}
-select{font:inherit;padding:8px 10px;border:1px solid #b9cbd9;border-radius:6px;background:#fff}
-.upload-badge{background:#e7f5ed!important;color:#12603c!important}.upload-badge[hidden]{display:none!important}
-
-    .recordings-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    .cloud-switch { display:inline-flex; gap:8px; align-items:center; background:#e9f1f8; color:#174d80; }
-    .switch-track { width:30px; height:18px; border-radius:10px; background:#7a8794; padding:2px; box-sizing:border-box; }
-    .switch-track::after { content:''; display:block; width:14px; height:14px; border-radius:50%; background:white; transition:transform .15s; }
-    .cloud-switch[aria-checked="true"] .switch-track { background:#18734a; }
-    .cloud-switch[aria-checked="true"] .switch-track::after { transform:translateX(12px); }
-    .cloud-summary { display:flex; gap:4px 14px; align-items:center; flex-wrap:wrap; margin:10px 0; font-size:.85rem; }
-    #cloud-error { font-size:.85rem; color:#a01818; margin:6px 0; }
-</style></head><body>
-<h1>Robot Recorder <span class="badge">LoRa remote</span></h1>
-<p class="muted">Choose ROS 2 topics and save recordings on the recorder.</p>
-<section class="card">
- <div class="row" style="justify-content:space-between"><h2>Status</h2><div class="row"><span id="link" class="badge">Waiting for radio</span><div class="status-updates"><span id="cpu-temp">CPU temperature: —</span></div></div></div>
- <div id="status" class="recorder-status"><strong id="state">Connecting to recorder…</strong><span id="name">Waiting for recorder status.</span></div>
- <p id="robot-link-warning" class="connection-warning" role="status" hidden></p>
- <div id="timer" class="recording-timer" role="timer" hidden><div class="timer-heading"><span class="timer-dot" aria-hidden="true"></span><span id="elapsed-label">Recording time</span></div><strong id="elapsed" class="timer-value">—</strong></div>
- <div class="storage-metrics">
-  <div id="free-space-card" class="storage-metric"><span class="storage-label">Recorder free space</span><strong id="free" class="storage-value">—</strong><span id="total" class="storage-detail">Storage unavailable</span><meter id="storage-meter" class="storage-meter" min="0" max="100" value="0" optimum="100" aria-label="Available recorder storage" hidden></meter><p id="storage-notice" class="storage-notice" role="status" hidden></p></div>
-  <div id="bag-size-card" class="storage-metric is-bag"><span class="storage-label">Current bag size</span><strong id="bag" class="storage-value">—</strong><span id="topics" class="storage-detail">No active recording</span></div>
- </div>
-
- <fieldset id="split-options" class="split-options" disabled>
-  <legend>Split MCAP files (optional)</legend>
-  <div class="row">
-   <label for="split-size">File size <input id="split-size" type="number" min="1" max="1048576" step="1" placeholder="Off"> MiB</label>
-   <label for="split-duration">File duration <input id="split-duration" type="number" min="1" max="604800" step="1" placeholder="Off"> seconds</label>
-  </div>
-  <p class="muted">Leave blank for one file. If both limits are set, the first reached starts a new file.</p>
- </fieldset>
- <div class="row"><button id="start" disabled>Begin recording</button><button id="stop" class="stop" disabled>Stop recording</button></div>
- <div class="row"><p id="notice" role="status" aria-live="polite">Connecting…</p><button id="dismiss-notice" class="secondary" hidden>Dismiss</button></div><p id="warning" class="warning" hidden></p>
-</section>
-<section class="card">
- <div class="row" style="justify-content:space-between"><h2>Available topics</h2><div class="row"><button id="refresh-topics" class="secondary" disabled>Refresh topics</button></div></div>
- <div class="row"><label for="robot-domain">Robot ROS domain</label><input id="robot-domain" type="number" min="0" max="232" value="0" style="width:75px;padding:8px"><button id="apply-domain" class="secondary" disabled>Apply domain</button><span id="domain-status" class="muted" role="status"></span></div>
- <p id="topic-progress" class="muted" role="status">Refresh to get the topic list over LoRa.</p><div id="topic-list" class="topic-list"></div><p id="selection-count" class="muted" hidden></p><p id="bandwidth-note" class="muted" role="status" hidden></p>
-</section>
-<section class="card">
-    <div class="row" style="justify-content:space-between">
-      <h2>Recordings on the recorder</h2>
-      <div class="recordings-tools">
-        <button id="cloud-mode" class="cloud-switch" role="switch" aria-label="Automatic cloud upload" aria-checked="false" aria-describedby="cloud-mode-help" disabled><span class="switch-track" aria-hidden="true"></span><span id="cloud-mode-label">Manual upload</span></button>
-        <button id="stop-cloud" class="stop" title="Stop compression and queued uploads; switch to Manual" disabled>Stop uploads</button>
-        <button id="refresh-recordings" class="secondary">Refresh recordings</button>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNAP · LoRa Remote</title>
+  <style>
+    /* Embedded for offline use on both the recorder and the standalone radio client. */
+    :root {
+      --ink:#142d39; --muted:#546b79; --line:#dce5e9; --subtle:#f5f8fa;
+      --accent:#056e68; --tint:#e8f6f3; --danger:#b22c3a; --amber:#8b5004;
+      font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+      font-variant-numeric:tabular-nums; color:var(--ink); background:#f2f6f8;
+    }
+    * { box-sizing:border-box; }
+    [hidden], p:empty { display:none !important; }
+    body,h1,h2,h3,p,fieldset { margin:0; }
+    h1,h2,h3,strong,button,.download { font-weight:650; }
+    h1 { font-size:1.32rem; letter-spacing:.045em; font-weight:750; }
+    h2,.recorder-status strong { font-size:1.18rem; letter-spacing:-.025em; }
+    h3 { font-size:1rem; }
+    .muted,footer,.storage-detail,.health-note,#message,#notice,.cloud-summary { color:var(--muted); font-size:.87rem; }
+    .wrap { width:min(1180px,95%); margin-inline:auto; }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .bar,.row,.brand,.indicators,.heading,.recordings-tools,.recording-actions,.recording-pager,.cloud-summary {
+      display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+    }
+    .bar,.heading { justify-content:space-between; gap:10px; }
+    .bar { padding-block:15px; }
+    .brand { gap:10px; }
+    .mode { padding:3px 8px; border-radius:6px; background:#eaf0f4; font-size:.8rem; color:#365365; font-weight:600; }
+    .indicators { gap:14px; font-size:.87rem; font-weight:550; }
+    .temperature { display:flex; align-items:center; gap:5px; color:var(--muted); }
+    .badge{display:inline-flex;align-items:center;gap:7px;border-radius:20px;padding:4px 10px;background:#edf2f5;color:#4b6474;font-size:.8rem;font-weight:600;overflow-wrap:anywhere}
+    .badge.good{background:#e7f6ef;color:#156746}
+    .badge.bad{background:#fff0ed;color:#a33428}
+    .badge::before,.recorder-status strong::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
+    .badge.good::before { background:#169864; }
+    main { padding-block:20px 36px; }
+    .workspace { display:grid; grid-template-columns:minmax(0,1.42fr) minmax(385px,1fr); gap:18px; }
+    .card { padding:20px 22px; border-radius:15px; background:#fff; border:1px solid var(--line); box-shadow:0 2px 4px #163a4805; min-width:0; overflow-wrap:anywhere; }
+    .catalog,.controls { display:flex; flex-direction:column; gap:14px; }
+    button,.download,input { font:inherit; color:inherit; }
+    button,.download {
+      display:inline-flex; justify-content:center; align-items:center; gap:7px; padding:8px 13px;
+      min-height:37px; line-height:1.25; font-weight:600; font-size:.89rem; border:1px solid #ccdadf;
+      color:#284957; background:white; border-radius:8px; cursor:pointer; text-decoration:none;
+      transition:background .12s,border-color .12s,box-shadow .12s;
+    }
+    button:hover:enabled,.download:hover,button[aria-expanded=true] { background:#eff6f7; border-color:#91b3bb; }
+    :focus-visible { outline:3px solid #168caa; outline-offset:2px; }
+    .stop { color:var(--danger); }
+    .stop:hover:enabled { background:#fff3f2; border-color:#e6adad; }
+    button:disabled,fieldset:disabled input,input:disabled { background:#f3f6f8; border-color:#e4eaee; color:#748491; cursor:default; }
+    :is(#refresh-topics,#refresh-recordings,.download,[data-upload-name],[data-bag-action=upload])::before {
+      content:""; width:16px; height:16px; flex:none; background:currentColor;
+      mask:var(--icon) center / contain no-repeat; -webkit-mask:var(--icon) center / contain no-repeat;
+    }
+    #refresh-topics,#refresh-recordings { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M21 4v6h-6M3 20v-6h6M20.5 10a8.7 8.7 0 0 0-15.9-3M3.5 14a8.7 8.7 0 0 0 15.9 3'/%3E%3C/svg%3E"); }
+    .download { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'/%3E%3C/svg%3E"); }
+    [data-upload-name],[data-bag-action=upload] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M12 15V3M7 8l5-5 5 5M4 15v5h16v-5'/%3E%3C/svg%3E"); }
+    .domain { gap:8px; font-size:.88rem; }
+    .source { font-size:.88rem; font-weight:550; }
+    #robot-source { min-height:44px; min-width:0; max-width:100%; flex:1; font:inherit; color:var(--ink); background:#fff; border:1px solid #c7d5db; border-radius:7px; padding:6px 8px; }
+    #domain-status { overflow-wrap:anywhere; }
+    #robot-source:required:invalid { border-color:var(--amber); }
+    .domain label { font-weight:550; }
+    input[type=number] { border:1px solid #c7d5db; border-radius:7px; padding:7px 8px; min-height:36px; font-size:.91rem; width:100%; min-width:0; }
+    .domain input[type=number] { width:74px; }
+    #domain-status { margin-left:auto; }
+    #domain-status.unavailable { color:var(--amber); font-weight:550; }
+    #topic-count:not(:empty) { vertical-align:2px; margin-left:3px; font-size:.82rem; font-weight:600; padding:2px 7px; border-radius:12px; background:#eaf0f4; color:#405c6c; }
+    .topic-list {
+      overflow:auto; flex:1 1 0; min-height:196px; max-height:340px; border:1px solid var(--line);
+      border-radius:10px; scrollbar-width:thin; scrollbar-color:#adc4ca transparent;
+    }
+    .topic-list label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:11px; padding:9px 13px; cursor:pointer; font-size:.92rem; font-weight:580; }
+    .topic-list .topic { padding-block:5px; }
+    .topic-list label+label { border-top:1px solid #e7edf0; }
+    .topic-list label:hover { background:var(--subtle); }
+    .topic-list label:has(:checked) { background:var(--tint); color:#075d58; box-shadow:inset 3px 0 var(--accent); }
+    .topic-list input { width:17px; height:17px; accent-color:var(--accent); margin:0; cursor:pointer; }
+    .topic-description small,.topic-rate { color:var(--muted); font-size:.81rem; font-weight:450; }
+    .topic-description small { display:block; }
+    .topic-rate { font-weight:500; white-space:nowrap; }
+    .topic-list:not(:has(label)) { background:#f8fafb; color:var(--muted); padding:16px; display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center; text-align:center; font-size:.9rem; }
+    .topic-list:not(:has(label))::before {
+      content:""; width:38px; height:38px;
+      background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23728f9e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='34' height='30' rx='6'/%3E%3Cpath d='M9 21h5l4-9 5 16 3-7h5'/%3E%3C/svg%3E");
+    }
+    #topic-progress { margin-bottom:-5px; }
+    #topic-list:empty { min-height:84px; }
+    .topic-list:focus-within { border-color:#9dbecc; }
+    #selection-count { color:var(--accent); font-weight:600; }
+    .recorder-status strong { display:flex; align-items:center; gap:11px; }
+    .recorder-status strong::before { width:10px; height:10px; margin-left:4px; box-shadow:0 0 0 4px var(--ring,#edf2f4); background:var(--dot,#839aa5); }
+    .is-ready { --dot:#1ba271; --ring:#e5f6ef; }
+    .is-recording,.is-offline { --dot:#d9434b; --ring:#ffeaec; }
+    .is-stopping,.is-blocked { --dot:#cc8309; --ring:#fff3d7; }
+    .recorder-status span { display:block; margin-top:4px; font-size:.86rem; color:var(--muted); max-height:4.35em; overflow:auto; }
+    .workspace:has(.topic-list input:checked) .is-ready span { display:none; }
+    .recording-timer { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; font-size:.87rem; color:#a92b3b; }
+    .recording-timer.is-stopping { color:var(--muted); }
+    .timer-value { font-size:1.6rem; line-height:1.1; letter-spacing:-.03em; }
+    .storage-metrics { display:grid; grid-template-columns:1fr 1fr; border:1px solid #e2ebee; background:#f7fafb; border-radius:10px; padding:13px 0; }
+    .storage-metric { padding:0 15px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; }
+    .is-bag { border-left:1px solid var(--line); }
+    .storage-label { color:var(--muted); font-size:.83rem; font-weight:550; }
+    .storage-value { font-size:1.35rem; letter-spacing:-.035em; margin:2px 0; }
+    .storage-detail,.storage-notice { font-size:.81rem; }
+    .storage-meter { margin-top:7px; width:100%; height:5px; border:none; border-radius:4px; background:#dee7ea; overflow:hidden; --bar:var(--accent); }
+    .storage-meter::-webkit-meter-bar { border:0; background:#dee7ea; }
+    .storage-meter::-webkit-meter-optimum-value { background:var(--bar); }
+    .storage-meter::-moz-meter-bar { background:var(--bar); }
+    .is-critical .storage-meter,.is-warning .storage-meter { --bar:currentColor; }
+    .is-warning { color:var(--amber); }
+    .is-critical,.error,#notice.error,#message.error,#browser-error,#cloud-error { color:var(--danger); }
+    .split-options { min-width:0; padding:0; border:0; margin-top:auto; }
+    legend { padding:0 0 7px; font-size:.88rem; font-weight:600; }
+    .split-fields,.transport { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .split-help { margin-top:6px; font-size:.8rem; }
+    .split-fields label { display:flex; flex-direction:column; gap:4px; font-size:.82rem; color:var(--muted); }
+    .transport button { min-height:45px; font-size:.94rem; padding:8px; }
+    .transport button::before { content:""; background:currentColor; width:10px; height:10px; border-radius:2px; flex:none; }
+    #start::before { border-radius:50%; }
+    #start:enabled,#stop:enabled { background:var(--accent); color:white; border-color:transparent; }
+    #stop:enabled { background:var(--danger); }
+    .transport button:hover:enabled { filter:brightness(.92); }
+    .notice:has(#notice:empty):has(button[hidden]) { display:none; }
+    #notice { flex:1; }
+    .health,.health-note,.connection-warning,.warning,#bandwidth-warning,#cloud-error,#browser-error { font-size:.87rem; }
+    .health { color:var(--muted); }
+    .health-note { display:block; }
+    .health.ok { color:#156746; }
+    .health ul { margin:5px 0; padding-left:18px; }
+    .warning,.connection-warning,#bandwidth-warning,#notice.warning { color:var(--amber); background:#fff4dd; }
+    .error,.warning,.connection-warning,#bandwidth-warning { padding:8px 11px; border-radius:7px; }
+    .error { background:#fff0ed; }
+    .library { margin-top:18px; }
+    .cloud-summary { margin-top:7px; justify-content:space-between; }
+    .cloud-switch { border-color:transparent; padding-inline:5px; }
+    .switch-track { display:inline-flex; align-items:center; width:32px; height:18px; background:#81949f; padding:3px; border-radius:20px; }
+    .switch-track::before { content:""; background:white; width:12px; height:12px; border-radius:50%; }
+    [aria-checked=true] .switch-track { background:var(--accent); justify-content:flex-end; }
+    #recordings { margin-top:14px; color:var(--muted); font-size:.9rem; }
+    .recording { border-top:1px solid var(--line); padding:15px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; }
+    .recording:last-child { padding-bottom:0; }
+    .recording-title { grid-column:1; display:flex; gap:6px 10px; align-items:center; flex-wrap:wrap; font-weight:650; color:var(--ink); font-size:1rem; }
+    .recording-badge { font-size:.76rem; font-weight:600; padding:3px 7px; border-radius:6px; }
+    .upload-badge { color:#146848; background:#e7f6ef; }
+    .recording:has(.upload-badge:not([hidden])) :is([data-upload-name],[data-bag-action=upload]):disabled { display:none; }
+    .recording-meta { grid-column:1; display:flex; flex-wrap:wrap; gap:2px 0; color:var(--muted); font-size:.84rem; }
+    .recording-meta span+span::before { content:"·"; margin:0 8px; color:#7e959e; }
+    .recording-actions { grid-column:2; grid-row:1/3; justify-content:flex-end; gap:7px; }
+    .recording-actions :is(button,.download) { font-size:.86rem; min-height:36px; padding:7px 11px; }
+    .recording-actions .stop:not(:disabled) { border-color:transparent; }
+    .recording-actions [aria-expanded=true],.recording-actions .secondary:first-child { background:#edf6f5; border-color:#d8e9e7; color:var(--accent); }
+    .recording-actions .secondary:first-child:hover:enabled { border-color:#97c4be; background:#e6f2f0; }
+    .recording-actions .secondary:first-child:disabled { color:#748491; background:#f3f6f8; }
+    .recording-pager { justify-content:center; gap:16px; padding-top:16px; margin-top:15px; border-top:1px solid var(--line); color:var(--muted); font-size:.87rem; }
+    .bag-topic-panel { grid-column:1/-1; padding:14px 16px; background:var(--subtle); color:var(--ink); border-radius:9px; margin-top:8px; min-width:0; }
+    .bag-topic-overview { display:flex; gap:10px 28px; flex-wrap:wrap; margin:10px 0; }
+    .bag-topic-overview small { margin-right:6px; color:var(--muted); font-size:.85rem; }
+    .bag-topic-table-wrap { overflow:auto; max-height:380px; margin-top:10px; }
+    .bag-topic-table { width:100%; border-collapse:collapse; text-align:left; font-size:.87rem; }
+    th,td { padding:9px 12px; border-bottom:1px solid var(--line); }
+    th { position:sticky; top:0; background:#e9eff2; white-space:nowrap; }
+    td { background:white; overflow-wrap:break-word; }
+    details { margin-top:10px; }
+    summary { cursor:pointer; color:var(--accent); font-size:.88rem; font-weight:600; }
+    pre { overflow:auto; max-height:300px; font-size:.84rem; }
+    footer { margin-top:16px; }
+    footer p { margin-top:6px; }
+    button.is-busy,.recording-actions button.is-busy { color:var(--accent); cursor:progress; }
+    button.is-busy:not(.cloud-switch)::before { content:""; mask:none; -webkit-mask:none; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; background:none; border-radius:50%; animation:spin 1s linear infinite; }
+    .is-success,button.is-success:disabled { color:#156746; background:#e7f6ef; }
+    button.is-error:disabled { color:var(--danger); background:#fff0ed; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+    @media (max-width:1060px) {
+      .card { padding:16px; }
+      .workspace { gap:12px; }
+      .library { margin-top:12px; }
+      #domain-status { margin-left:0; }
+      .recording-actions { gap:5px; }
+      .recording-actions :is(button,.download) { padding-inline:8px; }
+    }
+    @media (max-width:900px) {
+      .workspace,.recording { grid-template-columns:minmax(0,1fr); }
+      .recording-actions { grid-area:auto; justify-content:flex-start; margin-top:6px; gap:7px; }
+      .topic-list { flex-basis:auto; min-height:0; max-height:clamp(155px,32vh,280px); }
+      .topic-list:not(:has(label)) { padding:12px; }
+      .topic-list:not(:has(label))::before { display:none; }
+      .catalog,.controls { gap:11px; }
+      .recordings-tools { flex-wrap:wrap; }
+      .storage-metrics { padding-block:10px; }
+    }
+    @media (max-width:640px) {
+      .wrap { width:calc(100% - 24px); }
+      .bar { gap:9px; padding-block:12px; }
+      .indicators { gap:9px; flex-wrap:wrap; }
+      .indicators:has(#link) { width:100%; justify-content:space-between; }
+      main { padding-block:12px 24px; }
+      h1 { font-size:1.16rem; }
+      h2,.recorder-status strong { font-size:1.06rem; }
+      .brand { gap:7px; }
+      .card { padding:14px; border-radius:12px; }
+      .domain { gap:7px; }
+      .domain input[type=number] { width:62px; }
+      #selection-count { text-wrap:balance; }
+      button,.download { font-size:.84rem; padding:8px 9px; }
+      .topic-list { max-height:clamp(132px,22vh,224px); }
+      .topic-list label { padding:9px; gap:8px; }
+      .topic-rate { font-size:.76rem; }
+      /* Keep recording controls within reach directly below the status on phones. */
+      .controls .storage-metrics,.controls .split-options { order:1; }
+      .split-fields label { justify-content:flex-end; }
+      .transport button { font-size:.9rem; min-height:48px; }
+      .storage-value { font-size:1.16rem; }
+      .storage-metric { padding-inline:10px; }
+      .recordings-tools { display:grid; width:100%; grid-template-columns:1fr 1fr; }
+      .recordings-tools #refresh-recordings { grid-column:1/-1; }
+      .recording-actions { display:grid; grid-template-columns:1fr 1fr; }
+      .recording-actions .stop:not(:disabled) { border-color:#f1dada; }
+      .recording-meta span:first-child { width:100%; }
+      .recording-meta span:nth-child(2)::before { content:none; }
+      .bag-topic-panel { padding:11px; }
+      .recording-pager { gap:9px; }
+    }
+    @media (max-width:640px), (pointer:coarse) {
+      button,.download,.recording-actions :is(button,.download),.topic-list label { min-height:44px; }
+      input[type=number] { font-size:16px; min-height:44px; }
+      .topic-list input { width:20px; height:20px; }
+      summary { padding-block:12px; }
+      main { padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (max-width:380px) {
+      .bar { gap:5px; padding-block:9px; }
+      .card { padding:12px; }
+      .catalog,.controls { gap:8px; }
+      #domain-status { width:100%; }
+      .heading,.domain { column-gap:6px; }
+      .domain label { width:100%; }
+      .domain input[type=number] { width:85px; }
+      .domain button { flex:1; }
+      #topic-count { display:none; }
+      .catalog .heading button { padding:7px 8px; }
+      .catalog .heading button::before { display:none; }
+      .transport button { gap:4px; padding:7px 4px; font-size:.85rem; }
+      .storage-label { font-size:.78rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <h1>SNAP</h1>
+        <span class="mode">LoRa remote</span>
+      </div>
+      <div class="indicators">
+        <span id="link" class="badge" role="status">Waiting for radio</span>
+        <span class="temperature" title="Recorder CPU temperature">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M9 13.1V5a3 3 0 0 1 6 0v8.1a5 5 0 1 1-6 0ZM12 10v7"/><circle cx="12" cy="17" r="1.4"/>
+          </svg>
+          <span id="cpu-temp">CPU —</span>
+        </span>
       </div>
     </div>
-    <div class="cloud-summary"><span id="cloud-status" class="badge" role="status">Checking cloud…</span><span id="cloud-mode-help" class="muted">Manual · Choose recordings to upload.</span></div>
-    <p id="cloud-error" role="status" hidden></p>
-    <p id="recordings-progress" class="muted" role="status">Refresh to load recordings over LoRa.</p><div id="recordings"></div>
-</section>
-<p id="browser-error" class="error" role="alert"></p>
-<footer>Files remain on the recorder. Losing radio contact does not stop recording.
- <details><summary>About radio updates</summary><p>The timer is a local estimate between replies. Topic lists, recording lists and details load in small radio chunks when requested. Refreshing topics also requests one short robot-side rate estimate; radio delivery can take longer. Start and Stop have priority over the next chunk.</p></details>
-</footer>
-<script>
+  </header>
+  <main class="wrap">
+    <div class="workspace">
+      <section class="card catalog" aria-label="Topic selection">
+        <div class="heading">
+          <h2>Available topics <span id="topic-count"></span></h2>
+          <button id="refresh-topics" class="secondary" disabled>Refresh topics</button>
+        </div>
+        <div id="source-row" class="row source" hidden>
+          <label for="robot-source">Robot</label>
+          <select id="robot-source" required disabled></select>
+        </div>
+        <div id="domain-row" class="row domain">
+          <label for="robot-domain">Robot ROS domain</label>
+          <input id="robot-domain" type="number" min="0" max="232" value="0">
+          <button id="apply-domain" class="secondary" disabled>Apply domain</button>
+          <span id="domain-status" class="muted" role="status"></span>
+        </div>
+        <p id="topic-progress" class="muted" role="status">Refresh to get the topic list over LoRa.</p>
+        <div id="topic-list" class="topic-list" role="group" aria-label="ROS topics"></div>
+        <p id="selection-count" class="muted" hidden></p>
+        <p id="bandwidth-note" class="muted" role="status" hidden></p>
+      </section>
+      <section class="card controls" aria-label="Recording controls">
+        <div role="status" id="status" class="recorder-status">
+          <strong id="state">Connecting to recorder…</strong>
+          <span id="name">Waiting for recorder status.</span>
+        </div>
+        <p id="robot-link-warning" class="connection-warning" role="status" hidden></p>
+        <div id="timer" class="recording-timer" role="timer" hidden>
+          <div class="timer-heading">
+            <span class="timer-dot" aria-hidden="true"></span>
+            <span id="elapsed-label">Recording time</span>
+          </div>
+          <strong id="elapsed" class="timer-value">—</strong>
+        </div>
+        <div class="storage-metrics">
+          <div id="free-space-card" class="storage-metric">
+            <span class="storage-label">Free storage</span>
+            <strong id="free" class="storage-value">—</strong>
+            <span id="total" class="storage-detail">Storage unavailable</span>
+            <meter id="storage-meter" class="storage-meter" min="0" max="100" value="0" optimum="100" aria-label="Available recorder storage" hidden></meter>
+            <p id="storage-notice" class="storage-notice" role="status" hidden></p>
+          </div>
+          <div id="bag-size-card" class="storage-metric is-bag">
+            <span class="storage-label">Current bag</span>
+            <strong id="bag" class="storage-value">—</strong>
+            <span id="topics" class="storage-detail">No active recording</span>
+          </div>
+        </div>
+        <fieldset id="split-options" disabled class="split-options">
+          <legend>Split MCAP files <span class="muted">(optional)</span></legend>
+          <div class="split-fields">
+            <label for="split-size">File size (MiB)<input id="split-size" type="number" aria-describedby="split-help" min="1" max="1048576" step="1" placeholder="Off"></label>
+            <label for="split-duration">File duration (seconds)<input id="split-duration" type="number" aria-describedby="split-help" min="1" max="604800" step="1" placeholder="Off"></label>
+          </div>
+          <p id="split-help" class="muted split-help">The first limit reached starts a new file.</p>
+        </fieldset>
+        <div class="transport">
+          <button id="start" disabled>Begin recording</button>
+          <button id="stop" class="stop" disabled>Stop recording</button>
+        </div>
+        <div class="notice row">
+          <p id="notice" role="status" aria-live="polite">Connecting…</p>
+          <button id="dismiss-notice" class="secondary" hidden>Dismiss</button>
+        </div>
+        <p id="warning" class="warning" hidden></p>
+      </section>
+    </div>
+    <section class="card library" aria-label="Recordings">
+      <div class="heading">
+        <div class="row">
+          <h2>Recordings</h2>
+          <span id="cloud-status" class="badge" role="status">Checking cloud…</span>
+        </div>
+        <div class="recordings-tools">
+          <button id="cloud-mode" class="cloud-switch" role="switch" aria-label="Automatic cloud upload" aria-checked="false" aria-describedby="cloud-mode-help" disabled><span class="switch-track" aria-hidden="true"></span><span id="cloud-mode-label">Manual upload</span></button>
+          <button id="stop-cloud" class="stop" title="Stop compression and queued uploads; switch to Manual" disabled>Stop uploads</button>
+          <button id="refresh-recordings" class="secondary">Refresh recordings</button>
+        </div>
+      </div>
+      <div class="cloud-summary">
+        <span id="cloud-mode-help" class="muted">Choose recordings to upload.</span>
+        <p id="recordings-progress" class="muted" role="status">Refresh to load recordings over LoRa.</p>
+      </div>
+      <p id="cloud-error" role="status" hidden></p>
+      <div id="recordings"></div>
+    </section>
+    <p id="browser-error" class="error" role="alert"></p>
+    <footer>Files remain on the recorder. Losing radio contact does not stop recording.
+      <details><summary>About radio updates</summary><p>The timer is a local estimate between replies. Topic lists, recording lists and details load in small radio chunks when requested. Refreshing topics also requests one short robot-side rate estimate; radio delivery can take longer. Start and Stop have priority over the next chunk.</p></details>
+    </footer>
+  </main>
+  <script>
 const $=id=>document.getElementById(id);
 let sending=false,localAction=null,stopRequestActive=false,lastStatus=null,topicRevision=null,topicNames=[],chosen=new Set(),recordingsKey=null,deletingName=null,uploadingName=null;
 const openedBags=new Set();
@@ -180,9 +387,12 @@ function statusPresentation(d){
  if(d.synchronized===false)return {kind:'offline',title:'Synchronizing with recorder',detail:'Wait for radio synchronization before sending a command.'};
  if(d.pending==='start'&&s.state==='idle')return {kind:'recording',title:'Preparing to record',detail:'Start sent · waiting for recorder acknowledgment.'};
  if(d.pending==='stop'&&['starting','recording'].includes(s.state))return {kind:'stopping',title:'Stopping recording…',detail:'Stop sent · waiting for recorder acknowledgment.'};
+ if(s.state==='idle'&&s.robot_domain?.selection_required)return {kind:'blocked',title:'Select a robot',detail:'Multiple robots are online. Choose one under Available topics.'};
+ if(s.state==='idle'&&s.robot_domain?.switching)return {kind:'blocked',title:'Connecting to robot…',detail:'Waiting for topics from the selected robot.'};
  if(s.state==='idle'&&s.robot_domain?.pending!=null)return {kind:'blocked',title:'Applying robot domain…',detail:'Waiting for robot confirmation.'};
+ if(s.state==='idle'&&s.robot_ready===false)return {kind:'blocked',title:'Robot connection unavailable',detail:'Topics will refresh when the robot reconnects.'};
  if(s.state==='idle'&&!s.can_start)return {kind:'blocked',title:'Storage too low to start',detail:'Free up space on the recorder before starting a new recording.'};
- if(s.state==='idle')return {kind:'ready',title:'Ready to record',detail:'Recorder is idle. Select topics below, then press Begin recording.'};
+ if(s.state==='idle')return {kind:'ready',title:'Ready to record',detail:'Select one or more topics to begin.'};
  if(s.state==='starting')return {kind:'recording',title:'Preparing to record',detail:s.name||'Waiting for topic data.'};
  if(s.state==='recording')return {kind:'recording',title:'Recording in progress',detail:s.name||'Recording selected topics.'};
  if(s.state==='stopping')return {kind:'stopping',title:'Finishing the recording…',detail:'Saving the remaining messages to the recorder.'};
@@ -208,11 +418,14 @@ class CommandFeedback{
   if(this.local)return {...this.local,dismissible:this.local.kind==='error'};
   const command=d.last_command;
   const failed=command&&!['ok','accepted','already_idle'].includes(command.result);
-  if(command&&this.commandKey!==this.dismissed&&(failed||now-this.commandAt<6000))return {text:`${command.action==='start'?'Start':command.action==='stop'?'Stop':command.action==='upload'?'Upload':command.action==='cloud'?'Upload mode':command.action==='cloud-stop'?'Stop uploads':'Delete'}: ${command.message}`,kind:failed?'error':'success',dismissible:Boolean(failed)};
+  if(command&&this.commandKey!==this.dismissed&&(failed||now-this.commandAt<6000)){
+   const label={start:'Start',stop:'Stop',upload:'Upload',cloud:'Upload mode','cloud-stop':'Stop uploads',source:'Robot selection',domain:'Robot domain',delete:'Delete'}[command.action]||'Command';
+   return {text:`${label}: ${command.message}`,kind:failed?'error':'success',dismissible:Boolean(failed)};
+  }
   if(d.status.state==='idle'&&d.completion_pending)return {text:'Recording finished · fetching final bag details…',kind:'info'};
   if(d.status.state==='idle'&&d.completed_recording)return {text:`${d.completed_recording.name} saved · ${count(d.completed_recording.messages)} messages`,kind:'success'};
   if(d.topics_loading||d.metadata_loading)return {text:'Loading over LoRa…',kind:'info'};
-  return {text:d.status.state==='idle'&&!d.status.can_start?'Free up space on the recorder before starting.':'Ready for a command',kind:'info'};
+  return {text:'Ready for a command',kind:'info'};
  }
 }
 class RecordingTimer{
@@ -248,22 +461,55 @@ function renderBandwidth(d){
  $('selection-count').textContent=chosen.size?`${chosen.size} ${chosen.size===1?'topic':'topics'} selected · Estimated bandwidth: ${measured?'~'+bandwidthRate(total)+(unknown?` + ${unknown} unmeasured`:''):'—'}`:'';
  for(const badge of document.querySelectorAll('.topic-rate'))badge.textContent=Number.isFinite(rates[badge.dataset.topic])?'~'+bandwidthRate(rates[badge.dataset.topic]):'—';
  const note=d.bandwidth_error||(d.bandwidth_loading?'Estimating…':'');
- $('bandwidth-note').textContent=note;
+ $('bandwidth-note').textContent=note==='Robot rate helper unavailable'?'Bandwidth estimate unavailable.':note;
  $('bandwidth-note').hidden=!note;
 }
 function metadataReady(d){return !sending&&d.radio_connected&&d.synchronized!==false&&!d.pending&&!d.metadata_loading&&!d.topics_loading}
-let confirmedRobotDomain=null;
+let confirmedRobotDomain=null,confirmedRobotSlot=null;
+function renderSourcePicker(value) {
+  const picker=$('robot-source');
+  if (!picker) return '';
+  const rows=value?.sources||[];
+  const show=rows.length>1;
+  $('source-row').hidden=!show;
+  const choose=!!value?.selection_required;
+  $('domain-row').hidden=choose;
+  $('topic-list').hidden=choose;
+  $('topic-progress').hidden=choose;
+  const key=JSON.stringify([choose,rows]);
+  if (picker.dataset.rows!==key) {
+    picker.dataset.rows=key;
+    picker.replaceChildren(...rows.map(row=>new Option(
+      `${row.label || 'Robot'} · #${row.slot}${row.domain==null?'':' · Domain '+row.domain}`, String(row.slot))));
+    if (choose) {
+      const prompt=new Option('Choose a robot…','');
+      prompt.disabled=true;
+      picker.prepend(prompt);
+    }
+  }
+  picker.value=String(value?.slot||'');
+  const label=rows.find(row=>row.slot===value?.slot)?.label;
+  return !show && label ? label+' · ' : '';
+}
 function renderRobotDomain(d){
  const value=d.status.robot_domain;
+ if(value?.selection_required)chosen.clear();
+ if(value?.selection_required||d.status.robot_ready===false)initialTopicRefresh=false;
  if(value){
-  if(confirmedRobotDomain===null||confirmedRobotDomain!==value.domain){
-   if(document.activeElement!==$('robot-domain'))$('robot-domain').value=value.domain;
+  const switched=value.slot!=null&&confirmedRobotSlot!==null&&value.slot!==confirmedRobotSlot;
+  if(switched||confirmedRobotDomain===null||confirmedRobotDomain!==value.domain){
+   if(switched||document.activeElement!==$('robot-domain'))$('robot-domain').value=value.domain;
+   if(switched)chosen.clear();
    if(confirmedRobotDomain!==null)initialTopicRefresh=false;
    confirmedRobotDomain=value.domain;
   }
+  if(value.slot!=null)confirmedRobotSlot=value.slot;
  }
- $('domain-status').textContent=value?.pending!=null?`Applying domain ${value.pending}…`:value?.error||(!value?.connected?'Robot connection unavailable':`Current: ${value.domain}`);
- const busy=sending||!d.radio_connected||d.synchronized===false||Boolean(d.pending)||d.status.state!=='idle'||value?.pending!=null;
+ const label=renderSourcePicker(value);
+ $('domain-status').className=value?.connected&&!value?.error?'muted':'muted unavailable';
+ $('domain-status').textContent=value?.switching?'Connecting…':value?.pending!=null?`Applying domain ${value.pending}…`:value?.error||(!value?.connected?'Robot connection unavailable':`${label}Current: ${value.domain}`);
+ const busy=sending||!d.radio_connected||d.synchronized===false||Boolean(d.pending)||d.status.state!=='idle'||value?.pending!=null||!!value?.switching;
+ $('robot-source').disabled=busy||!metadataReady(d)||d.bandwidth_loading;
  $('robot-domain').disabled=busy;
  $('apply-domain').disabled=busy||!value?.connected;
  $('apply-domain').textContent=d.pending==='domain'||value?.pending!=null?'Applying…':'Apply domain';
@@ -272,10 +518,10 @@ function updateControls(d){
  renderRobotDomain(d);
  $('dismiss-notice').disabled=sending||!d.radio_connected;
  renderBandwidth(d);
- $('start').disabled=sending||!d.can_start||d.topics_loading||chosen.size===0||topicRevision==='0000000000000000';
+ $('start').disabled=sending||!d.can_start||d.status.robot_ready===false||d.status.robot_domain?.selection_required||d.topics_loading||chosen.size===0||topicRevision==='0000000000000000';
  $('stop').disabled=sending||!d.can_stop;
  $('split-options').disabled=sending||!d.can_start||!d.splitting_supported;
- $('refresh-topics').disabled=!metadataReady(d)||d.bandwidth_loading||!d.can_start;
+ $('refresh-topics').disabled=!metadataReady(d)||d.status.robot_domain?.selection_required||d.bandwidth_loading||!d.can_start;
  const ready=metadataReady(d)&&d.recording_management;
  $('refresh-recordings').disabled=!ready;
  renderCloud(d);
@@ -285,11 +531,15 @@ function renderTopics(d){
  if(topicRevision!==d.topics_revision){
   topicRevision=d.topics_revision;topicNames=d.topics||[];
   if(topicRevision!=='0000000000000000')chosen=new Set([...chosen].filter(name=>topicNames.includes(name)));
+  $('topic-count').textContent=topicNames.length || '';
   $('topic-list').replaceChildren();
   topicNames.forEach(name=>{const label=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span');box.type='checkbox';box.checked=chosen.has(name);text.textContent=name;box.onchange=()=>{box.checked?chosen.add(name):chosen.delete(name);if(lastStatus)updateControls(lastStatus)};const rate=document.createElement('span');rate.className='topic-rate';rate.dataset.topic=name;label.append(box,text,rate);$('topic-list').append(label)});
  }
  const received=d.topics_received_bytes||0,total=d.topics_total_bytes;
- $('topic-progress').textContent=d.topics_loading?(total?`Loading topic list over LoRa · ${Math.floor(received/total*100)}%`:'Discovering topics on the recorder…'):(d.topics_error||((d.topics||[]).length?`${d.topics.length} topics available`:topicRevision&&topicRevision!=='0000000000000000'?'No topics available':'Refresh to get the topic list over LoRa.'));
+ const progress=$('topic-progress');
+ progress.textContent=!initialTopicRefresh&&d.metadata_loading&&!topicNames.length?'Topics will load after the current radio transfer.':d.topics_loading
+   ?(total?'Loading topics over LoRa · '+Math.floor(received/total*100)+'%':'Discovering topics…')
+   :d.topics_error||(topicNames.length?'':topicRevision&&topicRevision!=='0000000000000000'?'No topics available':'Refresh to load topics over LoRa.');
  $('refresh-topics').textContent=d.topics_loading?'Refreshing…':feedback.recentJob('topics')?'Topics updated ✓':'Refresh topics';
  $('refresh-topics').classList.toggle('is-success',!d.topics_loading&&feedback.recentJob('topics'));
  $('refresh-topics').classList.toggle('is-busy',Boolean(d.topics_loading));
@@ -324,7 +574,7 @@ function renderRecordings(d){
   }
   if(d.recordings_loaded&&!(d.recordings||[]).length)$('recordings').append(textNode('p','No recordings on the recorder.','muted'));
  }
- $('recordings-progress').textContent=d.metadata_loading?`${d.metadata_name?'Loading topic details':'Loading recordings'} over LoRa · ${d.metadata_progress||0}%`:d.recordings_error||(!d.recording_management?'Recording management needs an updated recorder LoRa agent.':d.recordings_loaded?`${d.recordings_total} ${d.recordings_total===1?'recording':'recordings'} on the recorder · Refresh to update this list.`:'Refresh to load recordings over LoRa.');
+ $('recordings-progress').textContent=d.metadata_loading?`${d.metadata_name?'Loading topic details':'Loading recordings'} over LoRa · ${d.metadata_progress||0}%`:d.recordings_error||(!d.recording_management?'Recording management needs an updated recorder LoRa agent.':d.recordings_loaded?`${d.recordings_total} ${d.recordings_total===1?'recording':'recordings'} on the recorder`:'Refresh to load recordings over LoRa.');
  $('refresh-recordings').textContent=d.metadata_loading&&!d.metadata_name?'Refreshing…':feedback.recentJob('recordings')?'List updated ✓':'Refresh recordings';$('refresh-recordings').classList.toggle('is-success',!d.metadata_loading&&feedback.recentJob('recordings'));$('refresh-recordings').classList.toggle('is-busy',Boolean(d.metadata_loading&&!d.metadata_name));
 }
 function uploadLabel(upload){return ({queued:'Queued',compressing:'Compressing',uploading:'Uploading',verifying:'Verifying',paused:'Resume upload',stopped:'Resume upload',uploaded:'Uploaded ✓',error:'Upload failed · retry'})[upload?.state]||'Upload to cloud'}
@@ -339,7 +589,7 @@ function renderCloud(d){
  $('cloud-mode').setAttribute('aria-checked',String(automatic));
  $('cloud-mode').classList.toggle('is-busy',pending);
  $('cloud-mode-label').textContent=pending?'Applying…':automatic?'Automatic upload':'Manual upload';
- $('cloud-mode-help').textContent=automatic?'Automatic · Finished recordings upload when the recorder is idle.':'Manual · Choose recordings to upload.';
+ $('cloud-mode-help').textContent=automatic?'Finished recordings upload when the recorder is idle.':'Choose recordings to upload.';
  $('stop-cloud').disabled=sending||!d.radio_connected||d.synchronized===false||Boolean(d.pending)||!cloud?.configured||!(busy||cloud.queued>0);
  $('stop-cloud').classList.toggle('is-busy',stopping);
  $('stop-cloud').textContent=stopping?'Stopping…':'Stop uploads';
@@ -349,7 +599,8 @@ function renderCloud(d){
  $('cloud-status').className='badge'+(fresh&&cloud?.configured&&cloud.reachable==='reachable'?' good':!fresh||!cloud||cloud.reachable==='unreachable'?' bad':'');
  if(!cloud||!fresh){$('cloud-status').textContent=fresh?'Cloud status unavailable':'Cloud status outdated';return}
  const reach={reachable:'Cloud connected',unreachable:'Cloud unavailable',unknown:'Checking cloud…',not_configured:'Cloud not configured'};
- $('cloud-status').textContent=(reach[cloud.reachable]||'Cloud status unknown')+(busy?` · ${uploadLabel(cloud)} ${cloud.progress||0}%`:cloud.state==='stopped'?' · Uploads stopped':cloud.state==='paused'?' · Uploads paused':'');
+ const uplink=cloud.configured&&cloud.reachable==='reachable'&&({router:'Router',wifi:'Wi-Fi'})[cloud.uplink];
+ $('cloud-status').textContent=(reach[cloud.reachable]||'Cloud status unknown')+(uplink?' · '+uplink:'')+(busy?` · ${uploadLabel(cloud)} ${cloud.progress||0}%`:cloud.state==='stopped'?' · Uploads stopped':cloud.state==='paused'?' · Uploads paused':'');
 }
 function changeCloudMode(){
  if($('cloud-mode').disabled)return;
@@ -362,23 +613,57 @@ function render(d){
  const s=d.status,live=d.radio_connected;
  $('link').textContent=live?'Radio connected':d.age_seconds==null?'Waiting for radio':'Radio contact lost';$('link').className='badge '+(live?'good':'bad');
  const view=statusPresentation(d);$('state').textContent=view.title;$('status').className='recorder-status is-'+view.kind;$('name').textContent=view.detail;
- const linkWarning=live?robotLinkWarning(s):'';$('robot-link-warning').hidden=!linkWarning;$('robot-link-warning').textContent=linkWarning;
+ const linkWarning=live&&!(s.state==='idle'&&s.robot_ready===false)?robotLinkWarning(s):'';$('robot-link-warning').hidden=!linkWarning;$('robot-link-warning').textContent=linkWarning;
  $('bag').textContent=bytes(s.bag_bytes);$('free').textContent=bytes(s.free_bytes);$('total').textContent=s.total_bytes==null?'Storage unavailable':`of ${bytes(s.total_bytes)} total`;
- const available=Number.isFinite(s.free_bytes)&&Number.isFinite(s.total_bytes)&&s.total_bytes>0,critical=available&&!s.can_start&&s.robot_domain?.pending==null;
+ const available=Number.isFinite(s.free_bytes)&&Number.isFinite(s.total_bytes)&&s.total_bytes>0,critical=available&&s.storage_warning&&!s.can_start&&s.robot_ready!==false&&!s.robot_domain?.selection_required&&!s.robot_domain?.switching&&s.robot_domain?.pending==null;
  $('free-space-card').classList.toggle('is-warning',available&&s.storage_warning&&!critical);$('free-space-card').classList.toggle('is-critical',critical);
  $('storage-meter').hidden=!available;if(available){$('storage-meter').value=Math.max(0,Math.min(100,100*s.free_bytes/s.total_bytes));$('storage-meter').setAttribute('aria-valuetext',`${bytes(s.free_bytes)} free of ${bytes(s.total_bytes)}`)}
  $('storage-notice').hidden=!(available&&(critical||s.storage_warning));$('storage-notice').textContent=critical?'Storage too low to record':'Recorder storage is low';
  const active=Number.isFinite(s.bag_bytes);$('bag-size-card').classList.toggle('is-active',active);
- $('topics').textContent=active?`${s.segment_count==null?'':`${s.segment_count} MCAP ${s.segment_count===1?'file':'files'} · `}${s.topic_count??'—'} topics${s.state==='stopping'?' · Finalizing…':''}`:'No active recording';
- $('cpu-temp').textContent=`CPU temperature: ${s.temperature_c==null?'—':s.temperature_c.toFixed(1)+' °C'}`;
+ $('topics').textContent=active?`${s.segment_count==null?'':`${s.segment_count} MCAP ${s.segment_count===1?'file':'files'} · `}${s.topic_count??'—'} topic${s.topic_count===1?'':'s'}${s.state==='stopping'?' · Finalizing…':''}`:'No active recording';
+ $('cpu-temp').textContent=`CPU ${s.temperature_c==null?'—':s.temperature_c.toFixed(1)+' °C'}`;
  renderTopics(d);renderRecordings(d);updateControls(d);renderCloud(d);
- const notice=feedback.reading(d);$('notice').textContent=notice.text;$('notice').className=notice.kind==='error'?'error':notice.kind==='warning'?'warning':'';$('dismiss-notice').hidden=!notice.dismissible;
+ const notice=feedback.reading(d);$('notice').textContent=notice.kind==='info'&&notice.text==='Ready for a command'?'':notice.text;$('notice').className=notice.kind==='error'?'error':notice.kind==='warning'?'warning':'';$('dismiss-notice').hidden=!notice.dismissible;
  const recent=d.last_command&&performance.now()-feedback.commandAt<1600&&d.last_command.result==='accepted'&&feedback.commandKey!==feedback.dismissed;
  for(const action of ['start','stop']){const button=$(action),busy=d.pending===action||localAction===action,success=recent&&d.last_command.action===action;button.classList.toggle('is-busy',busy);button.classList.toggle('is-success',Boolean(success&&!busy));button.textContent=busy?(action==='start'?'Starting…':'Stopping…'):success?(action==='start'?'Started ✓':'Stop accepted ✓'):(action==='start'?'Begin recording':'Stop recording')}
  const warnings=[];if(s.storage_warning&&!available)warnings.push('Recorder storage is low');if(s.last_recording_error)warnings.push('Previous recording reported an error; inspect it on the recorder');else if(s.last_recording_warning)warnings.push('Previous recording reported a warning; inspect it on the recorder');$('warning').hidden=!warnings.length;$('warning').textContent=warnings.join(' · ');
 }
 let initialTopicRefresh=false;
-async function refresh(){try{const r=await fetch('/api/status',{signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('Status unavailable');const d=await r.json();render(d);$('browser-error').textContent='';if(!initialTopicRefresh&&d.radio_connected&&d.synchronized&&!d.pending){initialTopicRefresh=true;if(d.can_start&&metadataReady(d))command('topics')}}catch(e){$('robot-link-warning').hidden=true;recordingTimer.pause();updateTimer();document.querySelectorAll('button').forEach(button=>button.disabled=true);$('link').textContent='Local controller unavailable';$('link').className='badge bad';$('cloud-status').textContent='Cloud status unavailable';$('cloud-status').className='badge bad';$('state').textContent='Status outdated';$('browser-error').textContent='Cannot reach this laptop’s LoRa controller. Keep its terminal running.'}finally{setTimeout(refresh,1000)}}
+function requestTopics(){
+ initialTopicRefresh=true;
+ return command('topics');
+}
+function loadInitialTopics(d){
+ // Metadata and topic requests share the radio. Keep the initial refresh pending
+ // while another transfer owns the link. A manual or in-flight refresh counts.
+ if(initialTopicRefresh||!d.radio_connected||!d.synchronized||d.status?.robot_ready===false||d.status?.robot_domain?.selection_required)return;
+ if(d.topics_loading){initialTopicRefresh=true;return}
+ if(!d.can_start||d.bandwidth_loading||!metadataReady(d))return;
+ requestTopics();
+}
+async function refresh(){
+ try{
+  const r=await fetch('/api/status',{signal:AbortSignal.timeout(3000)});
+  if(!r.ok)throw Error('Status unavailable');
+  const d=await r.json();
+  render(d);
+  $('browser-error').textContent='';
+  loadInitialTopics(d);
+ }catch(e){
+  $('robot-link-warning').hidden=true;
+  recordingTimer.pause();
+  updateTimer();
+  document.querySelectorAll('button').forEach(button=>button.disabled=true);
+  $('link').textContent='Local controller unavailable';
+  $('link').className='badge bad';
+  $('cloud-status').textContent='Cloud status unavailable';
+  $('cloud-status').className='badge bad';
+  $('status').className='recorder-status is-offline';
+  $('state').textContent='Status outdated';
+  $('name').textContent='Waiting for a fresh recorder reply.';
+  $('browser-error').textContent='Cannot reach this laptop’s LoRa controller. Check that it is running.';
+ }finally{setTimeout(refresh,1000)}
+}
 async function command(action,extra={}){
  if(action==='start'&&![$('split-size'),$('split-duration')].every(input=>input.reportValidity())){feedback.fail('Enter a whole positive MiB or seconds value, or leave the split limit blank.');render(lastStatus);return;}
  sending=true;localAction=action;feedback.begin(`Sending ${action}…`);if(action==='stop'){stopRequestActive=true;recordingTimer.pause();updateTimer()}if(lastStatus)updateControls(lastStatus);
@@ -387,7 +672,10 @@ async function command(action,extra={}){
  try{const r=await fetch('/api/'+action,{method:'POST',headers:{'X-LoRa-Control':'__CONTROL_TOKEN__','Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(3000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request rejected');feedback.clear();const snapshot=await fetch('/api/status',{signal:AbortSignal.timeout(3000)});if(snapshot.ok){lastStatus=await snapshot.json();render(lastStatus)}$('notice').textContent=['start','stop','delete','upload','cloud','cloud-stop'].includes(action)?`Sending ${action} · waiting for recorder acknowledgment…`:'Loading over LoRa…'}catch(e){feedback.fail(e.message+'; check updated status before retrying');$('notice').textContent=e.message;$('notice').className='error';$('dismiss-notice').hidden=false}finally{sending=false;localAction=null;if(action==='stop')stopRequestActive=false;if(lastStatus)updateControls(lastStatus)}
 }
 $('apply-domain').onclick=()=>{if($('robot-domain').reportValidity())command('robot-domain',{domain:$('robot-domain').valueAsNumber,revision:lastStatus?.status.robot_domain?.revision})};
+$('robot-source').onchange=()=>command('robot-source',{slot:Number($('robot-source').value),revision:lastStatus?.status.robot_domain?.revision});
 $('cloud-mode').onclick=changeCloudMode;
 $('stop-cloud').onclick=()=>command('cloud-stop');
-$('start').onclick=()=>command('start');$('stop').onclick=()=>command('stop');$('refresh-topics').onclick=()=>command('topics');$('refresh-recordings').onclick=()=>command('recordings');setInterval(updateTimer,100);refresh();
-</script></body></html>
+$('start').onclick=()=>command('start');$('stop').onclick=()=>command('stop');$('refresh-topics').onclick=requestTopics;$('refresh-recordings').onclick=()=>command('recordings');setInterval(updateTimer,100);refresh();
+</script>
+</body>
+</html>

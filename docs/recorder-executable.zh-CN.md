@@ -1,29 +1,23 @@
-# 树莓派录制器可执行文件
+# SNAP · 树莓派维护
 
 [English](recorder-executable.md) | **简体中文**
 
-普通用户按手册使用已配置 Pi 的网页和机器人/LoRa 安装步骤。Pi 开机后录制服务自动启动，无需编译或保留终端。
+普通用户请按[使用手册](user-manual.zh-CN.md)操作。[v0.17.0 ARM64 归档](https://github.com/FCosx/robot-recorder/releases/tag/v0.17.0)是已配置树莓派 5 的维护组件，运行环境为 Ubuntu 24.04.5、Python 3.12.3 和 ROS 2 Jazzy。空白设备还需配置系统服务、依赖、存储和外部资源。
 
-[Pi v0.15.1 发布](https://github.com/FCosx/robot-recorder/releases/tag/v0.15.1)中的 `robot-recorder-linux-aarch64.tar.gz` 供维护者使用，包含已验证的 Linux 可执行文件、构建/校验清单、本说明及编译器/运行库许可。**它是已配置记录器的维护更新，不是空白 Pi 安装器。** 公开安装资源、运行依赖、存储配置及私有状态分别管理。
-
-| 项目 | 值 |
+| 项目 | 内容 |
 | --- | --- |
-| 构建版本 | `20261125.cloudmode1-7b90257d62ed` |
-| 目标环境 | Raspberry Pi 5、Ubuntu 24.04.5、Linux aarch64、CPython 3.12.3、ROS 2 Jazzy |
-| ELF 大小 | 2,181,224 字节 |
-| 二进制 SHA256 | `6804c54184b25cc898c8b450247e472a60ea34d296cd05ef0fad967bbf465773` |
-| 已安装入口 | `/opt/robot-recorder/current/robot-recorder` |
+| 构建 | `20261221.reconnect1-6d57d6fba140` |
+| ELF 大小 | 2,384,088 字节 |
+| SHA-256 | `8d425a9112cb03f05da8842d8a7d6e1fbe6c46305bb1867123ef31a1c2b3ffd0` |
+| 入口 | `/opt/robot-recorder/current/robot-recorder` |
 
-程序复用已配置系统中的 Python/ROS 库和外部资源，不包含实际登录凭据、配对记录、云端配置或录制。状态保存在二进制之外。Lenovo 分支的 x86_64 可执行文件不能在此 Pi 使用；ARM64 **桥**与 ARM64 **录制器**也是不同程序。
-
-维护者可在已配置记录器上检查：
+1. 空闲时停止传输，保留当前安装、设备身份、配置、配对计数器和存储挂载，核对发布校验值。回滚时保留最新计数器。
+2. 按维护流程配套部署可执行文件、网页、辅助程序和资源。来源选择服务控制 TCP 7447 的机器人接入，`robot-recorder.service` 与 `robot-recorder-bridge.service` 都需要 `snap-source-gate.conf` 配置。先部署配套来源服务再启用选择功能。归档提供服务模板，实际设备另行配置外部资源与私有信息。
+3. 核对版本与服务。按手册分别更新旧版机器人和 LoRa 电脑。云端服务单独维护。
 
 ```bash
 /opt/robot-recorder/current/robot-recorder --version
-sudo systemctl status robot-recorder.service robot-recorder-lora.service \
-  robot-recorder-bridge.service --no-pager
+systemctl is-active snap-source-gate.service robot-recorder-bridge.service robot-recorder.service robot-recorder-lora.service
 ```
 
-维护更新前先停止录制与排队传输，保存当时的最新配置/状态，核对归档校验和，再按维护者的部署流程操作。不要将旧配对计数或数据库覆盖到更新的运行状态，也不要同时运行两个使用同一配对身份的记录器。维护时还须同步匹配的局域网页面及资源；仅替换本归档不会更新外部网页或机器人端助手。已有机器人在空闲时重跑录制器手册的安装命令，即可获取助手修复。本归档不更新独立云服务器。
-
-实际服务用户检查、小包 LAN/LoRa 录制、无后端源文件启动及真实 Pi 重启均已通过，见[验收与待验证项目](pi-validation.zh-CN.md)。Lenovo → Pi 的持续负载、云端停止／恢复／录制优先及源机器人重启修复也已通过。这些都是特定配置下的有界检查，不保证所有机器人或速率均达到相同结果。匹配源码与恢复资料由维护者私下保存；编译不等于加密，也不能保证拥有 root 或物理设备的人无法逆向。
+实测数据见[验收记录](pi-validation.zh-CN.md)。编译不保护凭据，请在发布包以外保管凭据。

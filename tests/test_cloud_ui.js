@@ -45,7 +45,7 @@ const sample = {radio_connected: true, synchronized: true, cloud: {
     const script = html.split('<script>')[1].split('</script>')[0];
     new vm.Script(script);
     assert.doesNotMatch(html, /<h2>Cloud upload<\/h2>/);
-    const recordings = html.split(/<h2>Recordings on the (?:Pi|recorder)<\/h2>/)[1];
+    const recordings = html.split(/<h2>Recordings<\/h2>/)[1];
     assert.match(recordings, /id="cloud-mode"/);
     assert.match(recordings, /id="refresh-recordings"/);
     assert.match(recordings, /id="cloud-status"/);
@@ -70,6 +70,16 @@ const sample = {radio_connected: true, synchronized: true, cloud: {
     assert.equal(node('cloud-mode-label').textContent, 'Manual upload');
     assert.match(node('cloud-mode-help').textContent, /Choose recordings/);
     assert.match(node('cloud-status').textContent, /Verifying 72%/);
+    for (const [uplink, label] of [['router','Router'],['wifi','Wi-Fi']]) {
+      draw({...sample.cloud, uplink});
+      assert.equal(node('cloud-status').textContent, 'Cloud connected · ' + label + ' · Verifying 72%');
+      for (const reachable of ['unknown','unreachable','not_configured']) {
+        draw({...sample.cloud, uplink, reachable});
+        assert.doesNotMatch(node('cloud-status').textContent, /Router|Wi-Fi/);
+      }
+    }
+    draw(sample.cloud);
+    assert.equal(node('cloud-status').textContent, 'Cloud connected · Verifying 72%');
     assert.equal(node('cloud-status').className, 'badge good');
     assert.equal(node('stop-cloud').disabled, false);
     for (const reachable of ['unreachable', 'unknown', 'not_configured']) {

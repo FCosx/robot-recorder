@@ -1,29 +1,23 @@
-# Raspberry Pi recorder executable
+# SNAP · Pi maintenance
 
 **English** | [简体中文](recorder-executable.zh-CN.md)
 
-Operators use the prepared Pi's browser UI and robot/LoRa setup guides. Its recorder services start when the Pi boots; no compilation or open terminal is required.
+Operators follow the [user manual](user-manual.md). The [v0.17.0 ARM64 archive](https://github.com/FCosx/robot-recorder/releases/tag/v0.17.0) is a maintenance component for a prepared Pi 5 running Ubuntu 24.04.5, Python 3.12.3 and ROS 2 Jazzy. A blank Pi also requires provisioning of system services, dependencies, storage and external resources.
 
-The [Pi v0.15.1 release](https://github.com/FCosx/robot-recorder/releases/tag/v0.15.1) includes `robot-recorder-linux-aarch64.tar.gz` for maintainers. It contains the tested Linux executable, a build/checksum manifest, these notes and compiler/runtime notices. **It is a maintenance update for an already prepared recorder, not an installer for a blank Pi.** Public setup files, installed dependencies, storage configuration and private state are separate.
-
-| Property | Value |
+| Item | Value |
 | --- | --- |
-| Build | `20261125.cloudmode1-7b90257d62ed` |
-| Target | Raspberry Pi 5, Ubuntu 24.04.5, Linux aarch64, CPython 3.12.3, ROS 2 Jazzy |
-| ELF size | 2,181,224 bytes |
-| Binary SHA256 | `6804c54184b25cc898c8b450247e472a60ea34d296cd05ef0fad967bbf465773` |
-| Installed entry | `/opt/robot-recorder/current/robot-recorder` |
+| Build | `20261221.reconnect1-6d57d6fba140` |
+| ELF size | 2,384,088 bytes |
+| SHA-256 | `8d425a9112cb03f05da8842d8a7d6e1fbe6c46305bb1867123ef31a1c2b3ffd0` |
+| Entry | `/opt/robot-recorder/current/robot-recorder` |
 
-The executable reuses the prepared system's Python/ROS libraries and external resources. It contains no operational credentials, pairing journal, cloud configuration or recordings. Saved state stays outside the binary. The Lenovo branch's x86_64 executable cannot run on this Pi; an ARM64 **bridge** package is also a different program from the ARM64 **recorder** executable.
-
-On a prepared recorder, the maintainer can check:
+1. When idle, stop transfers and preserve the current installation, device identity, settings, pairing counters and storage mount. Verify the release checksums. Keep live counters when rolling back.
+2. Use the maintainer’s deployment procedure for the executable and matching external UI, helpers and resources. The source gate service controls robot input on TCP 7447. The matching `snap-source-gate.conf` drop-in is required by both `robot-recorder.service` and `robot-recorder-bridge.service`. Do not enable source selection without the matching gate. The archive includes unit templates. The prepared system supplies external resources and private configuration.
+3. Check the installed version and services. Update older robots and LoRa laptops separately as described in the guides. The cloud service is separate.
 
 ```bash
 /opt/robot-recorder/current/robot-recorder --version
-sudo systemctl status robot-recorder.service robot-recorder-lora.service \
-  robot-recorder-bridge.service --no-pager
+systemctl is-active snap-source-gate.service robot-recorder-bridge.service robot-recorder.service robot-recorder-lora.service
 ```
 
-Before a maintenance update, stop recording, stop queued transfers and preserve the live configuration/state. Verify archive checksums and use the maintainer's deployment procedure. Do not restore an old pairing counter/database over newer live state or operate two recorders with the same paired identity. Apply the matching maintained LAN UI/resources as well as this executable; the archive alone does not update external UI files or the robot-side helper. Existing robot installations receive the helper fixes by rerunning the recorder manual's installer while idle. This archive does not update the separate cloud server.
-
-Native service-user checks, small LAN/LoRa captures, source-free startup and a real Pi reboot passed; see [validation and remaining checks](pi-validation.md). Lenovo-to-Pi sustained checks, cloud stop/resume/priority and the source-robot reboot fix have also passed. These are bounded checks of specific configurations, not a guarantee for every robot or rate. Matching source and recovery material are held privately by the maintainer. Compilation is not encryption or a guarantee against reverse engineering by someone with root or physical access.
+See [validation](pi-validation.md) for measured results. Compilation does not protect credentials. Keep them outside release artifacts.

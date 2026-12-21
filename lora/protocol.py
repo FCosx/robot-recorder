@@ -33,6 +33,9 @@ SPLIT_LIMITS = struct.Struct("!II")
 STATUS_SEGMENTS = struct.Struct("!H")
 STATUS_TELEMETRY = struct.Struct("!HB")  # Existing count plus one link-warning byte.
 DOMAIN_STATUS_REQUEST = b'\x01'  # Opt in: old remotes retain their original status layout.
+UPLINK_STATUS_REQUEST = b'\x02'  # Includes domain, plus uplink in cloud flags bits 3–4.
+SOURCE_STATUS_REQUEST = b'\x03'  # Optional robot list. Earlier radios keep their exact frame layout.
+CLOUD_UPLINKS = (None, 'router', 'wifi')
 ROBOT_DOMAIN = struct.Struct('!BBIB')  # confirmed, pending/255, revision, state flags
 DOMAIN_COMMAND = struct.Struct('!BI')
 CLOUD_TELEMETRY = struct.Struct('!BBBB8sH')
@@ -59,6 +62,7 @@ class Op(IntEnum):
     CLOUD_STATE = 12
     UPLOAD_STOP = 13
     ROBOT_DOMAIN = 14
+    ROBOT_SOURCE = 15
 
 
 class State(IntEnum):
@@ -116,6 +120,43 @@ RESULT_TEXT = {
     Result.TOO_LARGE: "Recording details are too large for the radio link",
     Result.INVALID_SPLIT: "Invalid split limits; use whole MiB/seconds or leave blank",
 }
+
+
+def source_status(state, room):
+    """Compact online slots, no credentials. Names are for display only."""
+    data = bytes((0xA1, state.get('slot') or 0, int(bool(state.get('switching')))))
+    rows = state.get('sources', [])
+    if not rows or room < len(data) + 3:
+        return data
+    if len(rows) * 3 + len(data) > room:
+        # Large fleets use a fixed bitmap and the same stable slot labels.
+        if room < len(data) + 17:
+            return data
+        mask = sum(1 << (r['slot'] - 1) for r in rows)
+        return data + b'\x00' + mask.to_bytes(16, 'big')
+    limit = min(18, (room - len(data)) // len(rows) - 3)
+    for r in rows:
+        label = r['label'].encode()[:limit].decode('utf8', 'ignore').encode()
+        data += bytes((r['slot'], r['domain'], len(label))) + label
+    return data
+
+
+def read_sources(data):
+    if len(data) < 3 or data[0] != 0xA1 or data[2] > 1:
+        raise ValueError('Invalid source status')
+    result = {'slot': data[1] or None, 'switching': bool(data[2]), 'sources': []}
+    data = data[3:]
+    if len(data) == 17 and data[0] == 0:
+        mask = int.from_bytes(data[1:], 'big')
+        result['sources'] = [{'slot': n+1, 'label': ''} for n in range(128) if (mask >> n) & 1]
+        return result
+    while data:
+        if len(data) < 3 or not 1 <= data[0] <= 128 or data[1] > 232 or data[2] > len(data)-3:
+            raise ValueError('Invalid robot list')
+        slot, domain, size = data[:3]
+        result['sources'].append({'slot':slot, 'domain':domain, 'label':data[3:3+size].decode()})
+        data = data[3+size:]
+    return result
 
 
 def split_limits(size=None, duration=None):
@@ -262,22 +303,30 @@ class Response:
         cloud = None
         robot_domain = None
         if self.op == Op.STATUS:
-            if len(self.data) in (STATUS_TELEMETRY.size, STATUS_TELEMETRY.size + CLOUD_TELEMETRY.size, STATUS_TELEMETRY.size + CLOUD_TELEMETRY.size + ROBOT_DOMAIN.size):
+            end = STATUS_TELEMETRY.size + CLOUD_TELEMETRY.size + ROBOT_DOMAIN.size
+            if len(self.data) in (STATUS_TELEMETRY.size, STATUS_TELEMETRY.size + CLOUD_TELEMETRY.size) or len(self.data) >= end:
                 segments, link = STATUS_TELEMETRY.unpack(self.data[:STATUS_TELEMETRY.size])
                 if len(self.data) > STATUS_TELEMETRY.size:
                     flags, reach, phase, percent, name, revision = CLOUD_TELEMETRY.unpack(self.data[STATUS_TELEMETRY.size:STATUS_TELEMETRY.size+CLOUD_TELEMETRY.size])
-                    if flags <= 7 and reach < len(CLOUD_REACH) and phase < len(CLOUD_PHASES) and percent <= 100:
+                    if flags >> 3 < len(CLOUD_UPLINKS) and reach < len(CLOUD_REACH) and phase < len(CLOUD_PHASES) and percent <= 100:
                         cloud = {'configured': bool(flags & 1), 'mode': 'automatic' if flags & 2 else 'manual',
+                                 'uplink': CLOUD_UPLINKS[flags >> 3] if CLOUD_REACH[reach] == 'reachable' else None,
                                  'reachable': CLOUD_REACH[reach], 'state': CLOUD_PHASES[phase],
                                  'progress': percent, 'recording_token': name.hex(), 'revision': revision,
                                  'queued': int(bool(flags & 4))}
-                if len(self.data) == STATUS_TELEMETRY.size + CLOUD_TELEMETRY.size + ROBOT_DOMAIN.size:
-                    domain, pending, revision, flags = ROBOT_DOMAIN.unpack(self.data[-ROBOT_DOMAIN.size:])
+                if len(self.data) >= end:
+                    domain, pending, revision, flags = ROBOT_DOMAIN.unpack(self.data[end-ROBOT_DOMAIN.size:end])
                     if domain <= 232 and (pending <= 232 or pending == 255) and flags <= 15:
                         robot_domain = {'domain': domain, 'pending': None if pending == 255 else pending,
                                         'revision': revision, 'connected': bool(flags & 1),
                                         'registered': bool(flags & 2), 'error': 'Domain change failed; refresh status' if flags & 4 else None,
                                         'bridge_running': bool(flags & 8)}
+                        if len(self.data) > end:
+                            robot_domain.update(read_sources(self.data[end:]))
+                            # Slot zero already denotes no active source. Preserve
+                            # the existing status layout and the radio byte budget.
+                            robot_domain['selection_required'] = (robot_domain['slot'] is None and
+                                                                  len(robot_domain['sources']) > 1)
                 if link & ~7 or link & 3 == 3:
                     link = 0
             elif len(self.data) == STATUS_SEGMENTS.size:

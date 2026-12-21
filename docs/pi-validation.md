@@ -1,16 +1,23 @@
-# Pi validation and remaining checks — 2026-11-26
+# SNAP · Pi validation
 
 **English** | [简体中文](pi-validation.zh-CN.md)
 
 Primary recorder: Raspberry Pi 5 Model B Rev 1.1 / 8 GB, Ubuntu 24.04.5 / ROS 2 Jazzy, active cooler, native ARM64 recorder, Kingston A400 480 GB ext4 SSD over USB 3/UAS and 1-Gbit Ethernet. Lenovo is the robot/source; an operator laptop only opens the UIs and performs maintenance. The Pi receives on domain **1**; the robot source domain is independently selected and saved. Standard ROS messages are supported.
 
-## Completed acceptance
+## v0.17.0 · 21 December 2026
+
+- One online registered robot connects automatically. When several are present, the operator selects one in the local or LoRa UI. Selection stays locked through recording and finalization.
+- A Lenovo NUC publishing on domain 0 was disconnected for 7 and 15 seconds while idle. The Pi detected both outages in about 4.5 seconds, rejected new starts, and restored 12 topics on reconnection. Already selected topics remained checked on the same robot. A page opened offline also recovered.
+- A RealSense D435i capture saved 113 messages on each of five streams (565 total) in two MCAP segments over 7.48 seconds. In a separate 10-second bridge interruption, 796 of 1,598 reference messages arrived. Recording continued in the same bag with one interruption warning. Stopping during disconnection was also tested.
+- The source count came from an independent test log. An interruption warning does not count missing messages. Multiple simultaneous robots were simulated. Physical multi-robot and long-range radio trials remain field checks.
+
+## Earlier acceptance · November 2026
 
 The following checks ran on 24–25 November; release packaging on 26 November did not repeat the long load tests.
 
 | Check | Result |
 | --- | --- |
-| Native delivery | Current build `20261125.cloudmode1-7b90257d62ed`; all 15 compiled modules and ROS/dependency checks pass. Matching LAN/LoRa resources were deployed. |
+| Native delivery | November build `20261125.cloudmode1-7b90257d62ed`; all 15 compiled modules and ROS/dependency checks pass. Matching LAN/LoRa resources were deployed. |
 | Sustained 110 MiB/s | Lenovo → Pi, 512 KiB × 220 Hz, 180-second measurement window: **39,600 / 39,600** source messages saved; peak CPU **68.3°C**; seven MCAP files and six continuous split boundaries. |
 | Sustained 80 MiB/s | Same path, 160 Hz, 300 seconds: **48,000 / 48,000** saved; peak CPU **67.75°C**; eleven MCAP files and ten continuous boundaries. |
 | Storage and integrity | No new USB disconnect/reset, UAS, I/O, ext4 or power errors in those runs. Payload hashes, source sequence/time references and MCAP CRC checks pass; no duplicates or bad payloads. |
@@ -31,7 +38,7 @@ The bridge retains its listener-lifetime duplication fix and v2 image-history ha
 
 Cloud supports verified indexed-Zstandard uploads, individual accounts, downloads, single/four-topic full timelines and seeking, Fast/HD, depth colours and interactive 3D point clouds. Previews are sampled copies. Storage display and administrator Trash/Restore/permanent deletion are available; automatic deletion remains off. Preview preparation may still take time on a first read or slow network. No independent bag backup is promised.
 
-## Release checks
+## November release checks
 
 120 public Python tests passed; 10 tests requiring the private backend were skipped. All four JavaScript suites passed. Actual public LoRa first installation and update, encrypted-pairing identity, preserved local counters, embedded-guide/runtime agreement, both bridge archive hashes/architectures and temporary x86_64 bridge installation are checked. The Pi ELF matches the privately archived, deployed build. Public files and expanded archives are checked for private credentials, operational state and excluded backend source. These packaging checks do not run publishers or modify recordings/cloud objects.
 
@@ -40,7 +47,3 @@ Cloud supports verified indexed-Zstandard uploads, individual accounts, download
 1. **Robot and field workflow:** fresh Humble/ARM64 installation and representative sensors; operator access over reachable Wi-Fi and NoMachine, including download destinations. The released first-time bridge commands have already passed on Lenovo/Jazzy x86_64; this does not replace Orin/Humble field acceptance.
 2. **Real-distance LoRa:** command/status reliability, reconnection and topic/catalog latency at the intended site. A large catalog can be slow at the current air rate. One-second polling is a wait after replies, not a one-second delivery or one-mile range guarantee.
 3. **Longer/fault-edge evidence:** arbitrary sensor completeness, startup before clock synchronization, abrupt power/cable failure and independently re-reading the low-space auto-stop bag remain outside the completed checks. No destructive full-disk or power-cut test was run.
-
-## Optional later work
-
-Dedicated 2D LaserScan display, faster initial preview preparation, estimates for sparse/bursty topics and the previously observed robot LiDAR shutdown timeout. Automatic cloud retention, independent backups, deeper physical-device protection and a blank-Pi provisioning installer require separate decisions; they are not enabled by this release.

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import DOMAIN_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
@@ -94,6 +94,7 @@ class Remote:
         self.recordings_error = None
         self.delete_target = None
         self.robot_domain = None
+        self.status_request = UPLINK_STATUS_REQUEST
         self.segment_sample = None
         self.completion_target = None
         self.completion_refresh_due = False
@@ -108,6 +109,14 @@ class Remote:
         self.bandwidth_action = 1
         self.bandwidth_deadline = 0
 
+    @staticmethod
+    def _robot_ready(domain, data):
+        # Derive this from the existing status frame. No additional radio polls.
+        return not (domain and domain.get("registered")) or (
+            bool(domain.get("connected") and domain.get("bridge_running"))
+            and data.get("robot_link") == "connected"
+        )
+
     def status(self):
         with self.lock:
             age = None if self.received_at is None else max(0, time.monotonic() - self.received_at)
@@ -117,6 +126,7 @@ class Remote:
                 data["segment_count"] = self.segment_sample[2]
                 data['robot_link'], data['robot_link_interrupted'] = self.segment_sample[3:]
             data["robot_domain"] = self.robot_domain
+            data["robot_ready"] = self._robot_ready(self.robot_domain, data)
             completed_age = None if self.completed_at is None else max(0, time.monotonic() - self.completed_at)
             return {
                 "radio_connected": online, "age_seconds": age,
@@ -152,7 +162,7 @@ class Remote:
                 "metadata_progress": (int(100 * len(self.data_transfer["transfer"].data) / self.data_transfer["transfer"].total)
                                       if self.data_transfer and self.data_transfer["transfer"].total else 0),
                 "can_start": online and self.synchronized and not self.needs_refresh and not self.pending
-                             and data["state"] == "idle" and data.get("can_start", False),
+                             and data["state"] == "idle" and data["robot_ready"] and data.get("can_start", False),
                 "can_stop": online and self.synchronized and not self.needs_refresh and not self.pending
                             and data["state"] in ("starting", "recording"),
             }
@@ -195,6 +205,19 @@ class Remote:
             self.bandwidth_transfer = None
             self.pending = 'domain'
             self.queue.put_nowait((Op.ROBOT_DOMAIN, self.latest, DOMAIN_COMMAND.pack(domain, revision)))
+
+    def select_robot(self, slot, revision):
+        with self.lock:
+            self.check_metadata_ready()
+            state = self.robot_domain or {}
+            if (self.latest.state != State.IDLE or state.get('pending') is not None or state.get('switching')
+                    or type(slot) is not int or slot not in [r['slot'] for r in state.get('sources', [])]
+                    or type(revision) is not int or revision != state.get('revision')):
+                raise ValueError('Check robot availability and stop recording before switching')
+            self.bandwidth_enabled = False
+            self.bandwidth_transfer = None
+            self.pending = 'source'
+            self.queue.put_nowait((Op.ROBOT_SOURCE, self.latest, DOMAIN_COMMAND.pack(slot, revision)))
 
     def check_metadata_ready(self):
         status = self.status()
@@ -503,13 +526,23 @@ class Remote:
             self.completion_refresh_due = True
             self.completed_recording = None
             self.completed_at = None
+        if response.op == Op.SYNC:
+            self.status_request = SOURCE_STATUS_REQUEST
         if response.op == Op.STATUS:
             telemetry = response.as_dict()
             self.cloud = telemetry.get('cloud')
             domain = telemetry.get('robot_domain')
-            if self.robot_domain and domain and domain['revision'] != self.robot_domain['revision']:
+            if domain is None and self.status_request == SOURCE_STATUS_REQUEST:
+                self.status_request = UPLINK_STATUS_REQUEST
+            elif domain is None and self.cloud and not self.cloud.get('uplink'):
+                # A pre-uplink agent only includes domain data for the v1 request.
+                self.status_request = DOMAIN_STATUS_REQUEST
+            if domain and (domain.get('selection_required') or
+                           (response.state == State.IDLE and not self._robot_ready(domain, telemetry)) or
+                           (self.robot_domain and domain['revision'] != self.robot_domain['revision'])):
                 self.catalog, self.catalog_revision = [], ZERO
                 self.topic_transfer = None
+                self.topic_error = self.bandwidth_error = None
                 self.bandwidth_enabled = False
                 self.bandwidth_transfer = None
                 self.bandwidth_rates = {}
@@ -565,7 +598,7 @@ class Remote:
                     except queue.Empty:
                         with self.lock:
                             if time.monotonic() >= next_poll:
-                                op, snapshot, data = Op.STATUS, None, DOMAIN_STATUS_REQUEST
+                                op, snapshot, data = Op.STATUS, None, self.status_request
                             elif self.topic_transfer is not None:
                                 op, snapshot = Op.TOPICS, None
                                 transfer = self.topic_transfer
@@ -626,10 +659,14 @@ class Remote:
                     elif op not in (Op.STATUS, Op.SYNC):
                         result = response.result if response else Result.UNKNOWN
                         action = "domain" if op == Op.ROBOT_DOMAIN else "cloud-stop" if op == Op.UPLOAD_STOP else "cloud" if op == Op.UPLOAD_MODE else "upload" if op == Op.UPLOAD else "delete" if op == Op.DELETE else "start" if op in (Op.START, Op.START_SELECTED) else "stop"
+                        if op == Op.ROBOT_SOURCE:
+                            action = 'source'
+                            self.needs_refresh = True
+                            self.catalog, self.catalog_revision = [], ZERO
                         self.command = {"id": str(request.number), "action": action, "name": self.delete_target if op in (Op.DELETE, Op.UPLOAD) else None, "result": result.name.lower(),
                                         "message": RESULT_TEXT[result]}
                         self.pending = None
-                        self.needs_refresh = response is None
+                        self.needs_refresh = response is None or op == Op.ROBOT_SOURCE
                         if op == Op.UPLOAD and result == Result.ACCEPTED:
                             self.recordings_upload[self.delete_target] = {'state':'queued', 'progress':0}
                         if op == Op.DELETE and result == Result.ACCEPTED:
@@ -710,7 +747,7 @@ def make_handler(remote, port):
             if (not self.valid_host() or self.headers.get("X-LoRa-Control") != token
                     or (origin is not None and origin != "http://" + self.headers.get("Host", ""))):
                 return self.reply(403, {"error": "Open the local control page before sending commands"})
-            if self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain"):
+            if self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
                 return self.reply(404, {"error": "Unknown endpoint"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -719,7 +756,9 @@ def make_handler(remote, port):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError("Expected an object")
-                if self.path == '/api/robot-domain':
+                if self.path == '/api/robot-source':
+                    remote.select_robot(body.get('slot'), body.get('revision'))
+                elif self.path == '/api/robot-domain':
                     remote.set_robot_domain(body.get('domain'), body.get('revision'))
                 elif self.path == '/api/bandwidth':
                     pass  # Legacy clients may read status but cannot enable auto sampling.

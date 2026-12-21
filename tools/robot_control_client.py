@@ -95,7 +95,9 @@ def run_manager(settings_path, launch, wired_route):
         signal.signal(number, stop)
     settings = set_domain(settings_path, settings, settings['domain'])
     next_start = 0
-    authorized = True
+    # Get the Pi's selection before opening the first Zenoh connection.
+    authorized = False
+    waiting = False
     last_error = 0
     try:
         while not stopping:
@@ -108,12 +110,24 @@ def run_manager(settings_path, launch, wired_route):
                     child = launch(settings)
                     next_start = time.monotonic() + 3
             body = {'id': credentials['id'], 'domain': settings['domain'],
+                    'standby': True,
                     'running': child is not None and child.poll() is None,
                     'result': settings.get('control_result')}
             try:
+                if not authorized and not wired_route(urlsplit(settings['pi_url']).hostname):
+                    time.sleep(1)
+                    continue
                 response = post(settings['pi_url'] + '/api/robot-control/exchange', body, credentials['key'], timeout=1.5)
-                authorized = True
-                command = response.get('command')
+                authorized = not response.get('standby', False)
+                if not authorized:
+                    stop_child(child)
+                    child = None
+                    if not waiting:
+                        print('Paired, waiting for selection on the recorder.', flush=True)
+                elif waiting:
+                    print('Selected by recorder.', flush=True)
+                waiting = not authorized
+                command = response.get('command') if authorized else None
                 if command and command['id'] != (settings.get('control_result') or {}).get('id'):
                     claim = post(settings['pi_url'] + '/api/robot-control/exchange',
                                  dict(body, claim=command['id']), credentials['key'])

@@ -18,7 +18,9 @@ from hardware_status import cpu_temperature
 
 from .common import SerialLink
 from .protocol import (
-    ROBOT_DOMAIN, DOMAIN_COMMAND, DOMAIN_STATUS_REQUEST, CLOUD_TELEMETRY, CLOUD_PHASES, CLOUD_REACH, CATALOG_REQUEST, CATALOG_RESPONSE, COMMAND_LIFETIME, MAX_PAYLOAD, RESPONSE,
+    ROBOT_DOMAIN, DOMAIN_COMMAND, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, CLOUD_UPLINKS,
+    SOURCE_STATUS_REQUEST, source_status,
+    CLOUD_TELEMETRY, CLOUD_PHASES, CLOUD_REACH, CATALOG_REQUEST, CATALOG_RESPONSE, COMMAND_LIFETIME, MAX_PAYLOAD, RESPONSE,
     RECORDING_NAME, SPLIT_LIMITS, STATUS_TELEMETRY, SYNC_RESPONSE, UNKNOWN32, UNKNOWN64, ZERO, Op, Request, Response, Result, State, recording_token, split_limits,
 )
 
@@ -75,6 +77,9 @@ class RecorderAPI:
 
     def robot_domain(self, domain, revision):
         return self.request("/api/robot-domain", {"domain": domain, "revision": revision}, timeout=5)
+
+    def robot_source(self, slot, revision):
+        return self.request("/api/robot-source", {"slot": slot, "revision": revision}, timeout=5)
 
     def stop(self, name):
         return self.request("/api/stop", {"expected_name": name, "wait": False}, timeout=5)
@@ -248,6 +253,9 @@ class Agent:
 
     def topics_response(self, request):
         current = self.api.status().get('robot_domain') or {}
+        if current.get('selection_required'):
+            self.catalog = self.catalog_request_id = None
+            return self.snapshot(request, Result.BUSY)
         if self.catalog and (self.catalog.get('robot_revision') != current.get('revision') or current.get('pending') is not None):
             self.catalog = None
             self.catalog_request_id = None
@@ -289,8 +297,11 @@ class Agent:
                 return Result.BUSY
             if status["state"] != "idle":
                 return Result.ALREADY_RECORDING
-            if status.get("robot_domain", {}).get("pending") is not None:
+            robot = status.get("robot_domain") or {}
+            if robot.get("selection_required") or robot.get("switching") or robot.get("pending") is not None:
                 return Result.BUSY
+            if status.get("robot_ready") is False:
+                return Result.DOMAIN_UNAVAILABLE
             if not status.get("can_start", False):
                 return Result.LOW_STORAGE
             if request.recording != recording_token(status.get("name")):
@@ -328,6 +339,20 @@ class Agent:
                 self.api.start(topics, size, duration)
             else:
                 self.api.start(topics)
+        elif request.op == Op.ROBOT_SOURCE:
+            if status['state'] != 'idle':
+                return Result.BUSY
+            if len(request.data) != DOMAIN_COMMAND.size:
+                return Result.CATALOG_CHANGED
+            slot, revision = DOMAIN_COMMAND.unpack(request.data)
+            state = status.get('robot_domain') or {}
+            if revision != state.get('revision') or slot not in [r['slot'] for r in state.get('sources', [])]:
+                return Result.CATALOG_CHANGED
+            try:
+                self.api.robot_source(slot, revision)
+            except APIRejected:
+                return Result.CATALOG_CHANGED
+            self.catalog = None
         elif request.op == Op.ROBOT_DOMAIN:
             if status['state'] != 'idle':
                 return Result.BUSY
@@ -402,17 +427,22 @@ class Agent:
         segment_data = STATUS_TELEMETRY.pack(segments if type(segments) is int and 0 <= segments < 65535 else 65535, link) if request.op == Op.STATUS else b""
         cloud = status.get('cloud')
         if request.op == Op.STATUS and isinstance(cloud, dict):
+            uplink = cloud.get('uplink') if request.data in (UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST) else None
+            path_bits = CLOUD_UPLINKS.index(uplink) << 3 if uplink in CLOUD_UPLINKS else 0
             segment_data += CLOUD_TELEMETRY.pack(int(bool(cloud.get('configured'))) | (int(cloud.get('mode') == 'automatic') << 1)
-                            | (int(bool(cloud.get('queued'))) << 2),
+                            | (int(bool(cloud.get('queued'))) << 2) | path_bits,
                             CLOUD_REACH.index(cloud.get('reachable', 'unknown')),
                             CLOUD_PHASES.index(cloud.get('state', 'idle')),
                             min(100, max(0, int(cloud.get('progress', 0)))), recording_token(cloud.get('name')), cloud.get('revision', 0))
-        if request.op == Op.STATUS and request.data == DOMAIN_STATUS_REQUEST and isinstance(status.get('robot_domain'), dict):
+        if request.op == Op.STATUS and request.data in (DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST) and isinstance(status.get('robot_domain'), dict):
             domain = status['robot_domain']
             if not isinstance(cloud, dict):
                 segment_data += CLOUD_TELEMETRY.pack(0, 3, 0, 0, ZERO, 0)
             flags_domain = int(bool(domain.get('connected'))) | (int(bool(domain.get('registered'))) << 1) | (int(bool(domain.get('error'))) << 2) | (int(bool(domain.get('bridge_running'))) << 3)
             segment_data += ROBOT_DOMAIN.pack(domain.get('domain', 0), domain['pending'] if domain.get('pending') is not None else 255, domain.get('revision', 0), flags_domain)
+            if request.data == SOURCE_STATUS_REQUEST:
+                room = MAX_PAYLOAD - RESPONSE.size - 1 - min(48, len(status.get('name') or '')) - len(segment_data)
+                segment_data += source_status(domain, room)
         return Response(
             request.op, request.number, result, state, flags,
             unsigned(None if elapsed is None else elapsed * 1000, UNKNOWN32),

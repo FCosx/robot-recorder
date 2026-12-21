@@ -2,6 +2,7 @@
 """On-demand setup checks. No sensor readers, rate sampling or recorder changes."""
 import argparse
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -70,6 +71,25 @@ def checks(root, pi_url, wait=10, fetch=request, route=robot_bridge_service.wire
         service = subprocess.CompletedProcess([],1,'Unavailable: '+str(error))
     add('Automatic bridge', 'pass' if service.returncode == 0 else 'fail', service.stdout.strip() or 'Unavailable',
         None if service.returncode == 0 else 'Check: journalctl --user -u '+robot_bridge_service.UNIT+' -n 30 --no-pager')
+    # A paired standby runs only its manager. Check this robot's own public
+    # handle rather than mistaking another robot's connection for ours.
+    credentials = root/'zenoh/robot-control.json'
+    if interface and not service.returncode and credentials.is_file():
+        try:
+            identity = json.loads(credentials.read_text())['id']
+            handle = hashlib.sha256(identity.encode('ascii')).hexdigest()[:16]
+            deadline = time.monotonic() + min(4, max(0, wait))
+            while True:
+                state = fetch(pi_url+'/api/robot-domain')
+                online = next((r for r in state.get('sources', []) if r.get('handle') == handle), None)
+                if online or 'sources' not in state or time.monotonic() >= deadline:
+                    break
+                time.sleep(.4)
+            if online and online['slot'] != state['slot']:
+                add('Robot connection', 'pass', 'Paired and on standby. Select this robot in SNAP or disconnect the current robot.')
+                return {'ok':True,'checks':rows,'pi_url':pi_url}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
     # The service can be active while waiting for its wired route. Allow bounded startup settling.
     deadline = time.monotonic()+max(0, wait)
     while True:

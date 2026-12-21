@@ -31,6 +31,15 @@ for(const state of ['starting','recording','stopping']){
  assert.doesNotMatch(feedback.reading(active,10000).text,/Recording finished|recording-old saved/,
    'Prior completion must never describe an active session');
 }
+const waiting={...status,status:{state:'idle',can_start:false,robot_domain:{selection_required:true}}};
+assert.equal(ctx.view(waiting).title,'Select a robot');
+const selectionFeedback=new ctx.Feedback();
+assert.doesNotMatch(selectionFeedback.reading(waiting).text,/space|storage/i);
+for (const [action,title] of [['domain','Robot domain'],['source','Robot selection']]){
+ const selected={...status,last_command:{action,id:action,result:'accepted',message:'Command accepted by recorder'}};
+ selectionFeedback.observe(selected,0);
+ assert.ok(selectionFeedback.reading(selected,1).text.startsWith(title));
+}
 const idleCompletion=new ctx.Feedback();
 assert.match(idleCompletion.reading({...status,completion_pending:true},0).text,/Recording finished/);
 assert.match(idleCompletion.reading({...status,completed_recording:{name:'recording-old',messages:21}},0).text,/recording-old saved/);

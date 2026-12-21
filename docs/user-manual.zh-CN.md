@@ -1,22 +1,22 @@
-# 机器人数据记录器使用手册
+# SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文**
+[English](user-manual.md) | **简体中文** · v0.17.0
 
-**机器人发布话题，树莓派将数据录到 SSD，浏览器负责控制。** 本手册适用于已配置好的树莓派／路由器／交换机套装，机器人需已有 ROS 2 **Humble 或 Jazzy**、Python 3 和 curl。首次安装需联网，日常本地录制不需要互联网。
+机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
 ## 首次使用
 
 ### 1. 接线并通电
 
-保持树莓派的 SSD 连接，给树莓派、路由器和交换机通电。套装交换机连接**机器人的以太网口或原有交换机**，路由器使用 **LAN 口**。保留机器人原有 IP 和 Wi-Fi 设置。树莓派若一直只有红灯，按一下电源键。
+将 SSD 接入树莓派，路由器的 **LAN** 口接入套装交换机。交换机可直接接机器人网口，也可接机器人的现有交换机。给套装通电，确认树莓派亮绿灯。保留原有传感器地址和 Wi-Fi 配置。
 
-### 2. 启动机器人的话题
+### 2. 启动机器人的发布程序
 
-启动平时使用的传感器和 ROS 发布程序，保持运行。
+按平时的方式启动传感器和 ROS 2 应用，保持运行以便检测域。首装时机器人需要 ROS 2 Humble 或 Jazzy、Python 3、curl 和互联网连接。
 
-### 3. 在机器人上安装桥
+### 3. 每台机器人安装一次桥接程序
 
-在**机器人终端**用正常 ROS 用户运行，从 **GitHub** 下载，不从树莓派下载：
+使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。升级旧版时，空闲状态下重新执行一次本步骤。
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
@@ -25,61 +25,47 @@ curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
 bash /tmp/install_robot_bridge.sh
 ```
 
-如有提示，输入**机器人的 sudo 密码**。安装器自动识别 ROS／域、处理连接并安装预编译桥，无需编译或加载工作空间。等待 **Setup complete**；出现 **FAIL** 时先处理再录制。
-
-以后桥会开机自动启动。安装完成可关闭终端，不要再手动启动第二个桥。
+如有提示，输入机器人的 sudo 密码。等待 **Setup complete**，如有 **FAIL** 请先看文末排查。安装器检测 ROS 版本和域（未检测到域时默认 0），安装预编译桥接程序并注册机器人。服务开机自启，安装后可关闭终端，无需加载工作空间或每次重装。
 
 ### 4. 安装完成后打开网页
 
-- **在机器人上**：从应用菜单打开 **Robot Recorder**，或访问 [http://192.168.1.182:8080](http://192.168.1.182:8080)。
-- **单独用有线笔记本**：与套装建立有线连接后使用同一地址；打不开时看文末排查。
-- **单独用 Wi-Fi 笔记本**：若**树莓派和笔记本已连接同一 Wi-Fi**，在笔记本浏览器打开 `http://PI_WIFI_IP:8080`，把 `PI_WIFI_IP` 换成**树莓派的 Wi-Fi 地址**，笔记本无需插网线。`192.168.1.182` 是树莓派的有线地址。
+- **机器人或有线电脑**　接入套装网络后打开 [192.168.1.182:8080](http://192.168.1.182:8080/)。机器人上也可从应用菜单打开 **Robot Recorder**。
+- **Wi-Fi 电脑或手机**　设备与树莓派连接同一 Wi-Fi 且允许设备互访时，使用 `http://PI_WIFI_IP:8080/`，将占位符换成树莓派的 Wi-Fi 地址。`192.168.1.182` 是有线地址。
+- **NoMachine**　远程连接机器人桌面，使用机器人上的浏览器。下载的文件会保存在机器人上。
 
-- **通过 NoMachine**：连接机器人桌面，使用机器人的浏览器；下载文件保存在机器人上。
-
-仅打开网页的电脑不需要安装 ROS 或桥。**机器人到树莓派的以太网／Zenoh 数据链路仍需连接。**
+只用浏览器的电脑无需安装桥接程序。保持机器人到树莓派的有线连接，本地录制无需互联网。
 
 ## 日常录制
 
-完成首次安装后，每次给套装和机器人通电、启动发布程序，再打开网页即可。
+1. 仅一台已注册机器人在线时自动连接。多台在线且页面提示选择时，在 **Available topics** 下的 **Robot** 选一台。两个界面共用同一来源，切换前须完成录制。
+2. 核对 **Robot ROS domain**。如有需要，空闲时填入发布程序所在的域并点 **Apply domain**。每台机器人分别保存，树莓派接收域固定为 1。
+3. 点 **Refresh topics** 更新带宽估计，勾选话题。可在 **Split MCAP files** 设置分段大小或时间，两项都留空则录成一个文件。
+4. 显示 **Ready to record** 后点 **Begin recording**。结束时点 **Stop recording**，等待文件保存完成。
+5. 在 **Recordings** 中点 **View topics** 查看数量和频率，或点 **Download** 将 TAR 下载到浏览器所在设备。**Delete** 会永久删除本地副本。
 
-1. 等待 **Ready to record**。检查 **Robot ROS domain**；若不正确，在空闲时填写发布器的域并点击 **Apply domain**，设置会跨重启保存。
-2. 点击 **Refresh topics**，勾选话题。需要切包时，在 **Split MCAP files** 填写大小或时长；两项留空则不切包。
-3. 点击 **Begin recording** 开始。
-4. 点击 **Stop recording**，等待收尾完成再断开设备。
-5. **View topics** 查看消息数／频率；**Download** 下载 TAR；**Delete** 永久删除 Pi 上的副本。下载保存到**运行浏览器的电脑**。
+**机器人断连时**，树莓派检测到失联后会禁止新录制，重连后自动更新话题列表。正在录制的任务锁定原机器人，仍可停止。断连期间未收到的数据无法补录，使用录制包前请查看警告。
 
-### 安全关机
+## 安全关机
 
-先结束录制和传输，再从能够访问树莓派的电脑运行：
+结束录制和传输后，在能访问树莓派的电脑上执行
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
 ```
 
-通过 Wi-Fi 访问时，替换为树莓派的 Wi-Fi IP。树莓派密码向维护者获取。等待关机完成后再移除电源。
+使用 Wi-Fi 时换成树莓派的 Wi-Fi 地址。树莓派登录密码由维护者提供。等待关机完成后再移除电源。
 
-## 可选增强：LoRa 控制
+## 可选的 LoRa 控制
 
-按 [LoRa 远程控制说明](lora-remote.zh-CN.md) 设置。远端笔记本无需 Pi IP 或现场网络，即可选话题、开始／停止及查看状态。传感器数据仍走机器人到 Pi 的链路，LoRa 不传 bag。
+按 [LoRa 使用指南](lora-remote.zh-CN.md)进行远程控制和状态查看。操作电脑无需通过 IP 连接树莓派，传感器数据仍通过以太网传输。
 
-## 云端上传（可选）
+## 云端录制库
 
-在 **Recordings on the recorder** 中，使用 **Refresh recordings** 旁的控制：
-
-- 默认 **Manual upload**：在已完成的录制上点击 **Upload to cloud**。
-- 开启 **Automatic upload** 并确认后，Pi 空闲时自动上传，包括以前保存的录制。
-- **Stop uploads** 停止压缩、传输及排队任务，返回手动模式；点击 **Resume upload** 可继续。
-
-新增上传／开启自动模式需要 **Cloud connected**；云端不可用时，只要记录器／无线电连接正常，仍可停止或切回手动。Pi 自身需联网。上传前无损压缩 MCAP，录制始终优先。**Uploaded to cloud** 表示校验通过；本地原文件由用户决定是否删除。
-
-## 云端网页
-
-在任何能上网的设备打开 [https://154.8.234.96](https://154.8.234.96)。向维护者申请个人账号，登录资料私下提供。首次登录若提示修改密码，请设置至少 12 个字符的新密码。
-
-在 **Recording library** 搜索录制，使用 **View topics** 或 **Download bag**。**Preview data** 可选 **Single topic** 或 **Synchronized**（最多四话题），选择画质后点击 **Start preview**。用 **Pause/Resume** 或拖动时间轴查看，同步面板一起更新。
-
-下载保存到运行浏览器的设备。解压 TAR 后，保持 `metadata.yaml` 与其引用的全部 `.mcap` 分段在同一文件夹。公用电脑用完请退出登录。
+- 在 **Recordings** 查看 **Cloud connected** 和当前线路。树莓派优先用路由器，路由器无互联网时可改用已连接的 Wi-Fi，机器人仍走有线网络。
+- 默认 **Manual upload**。在已完成的录制上点 **Upload to cloud**。确认开启 **Automatic upload** 后，空闲时也会上传以前的待传包。**Stop uploads** 停止任务并回到手动模式，**Resume upload** 可继续。
+- 树莓派上传前无损压缩，录制优先。确认 **Uploaded to cloud** 后再决定是否删除本地副本。
+- 使用维护者私下提供的账号登录 [SNAP 云端](https://154.8.234.96/)。按日期或标签筛选，点 **Preview** 预览单个话题或同步回放最多四个话题。拖动时间轴查看事件，录制菜单可编辑标签。如有 **Quick Summary**，可按需生成摘要草稿，请结合回放核实。
+- **Download bag** 将 TAR 下载至浏览器所在设备。解压后把 `metadata.yaml` 和它引用的全部 `.mcap` 放在一起。使用公用设备后请退出账号。
 
 ## 常见问题
 
@@ -113,7 +99,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.16.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.17.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```
@@ -174,7 +160,7 @@ journalctl --user -u robot-recorder-source-bridge.service -n 30 --no-pager
 pgrep -af '[z]enoh-bridge-ros2dds'
 ```
 
-应只有一个 `zenoh-bridge-ros2dds-fixed`。停掉旧／手动重复实例，不要同时运行 `/usr/bin/zenoh-bridge-ros2dds`。在 **Pi** 运行 `systemctl is-active robot-recorder-bridge.service robot-recorder.service`，应返回两行 `active`。
+未选中的机器人显示 **Paired and on standby** 属于正常情况。只有选中的机器人应运行一个 `zenoh-bridge-ros2dds-fixed`。请先核对界面中的 **Robot**，不要重复启动桥接程序。树莓派执行 `systemctl is-active snap-source-gate.service robot-recorder-bridge.service robot-recorder.service` 应返回三行 `active`。
 
 仅在空闲时选择需要的一条命令，不要全部依次运行：
 
