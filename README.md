@@ -1,8 +1,35 @@
-# SNAP · Robot Recorder
+# Robot Recorder · SNAP
 
 **English** | [简体中文](README.zh-CN.md)
 
-SNAP (System Node Acquisition Platform) records selected ROS 2 topics on a Raspberry Pi 5 with an SSD. Use a browser to select topics, start or stop recording, inspect messages and download MCAP bags. Local recording works offline after setup.
+When a robot stops unexpectedly, the most useful evidence may be the few seconds **before** the alarm. SNAP (System Node Acquisition Platform) records selected ROS 2 streams on a Raspberry Pi 5. Its browser interface supports continuous recording and trigger-based capture, even when the robot has no internet connection.
+
+[Setup guide](docs/user-manual.md) · [Event Recorder](docs/user-manual.md#event-recorder) · [Bench results](docs/pi-validation.md) · [Downloads](https://github.com/FCosx/robot-recorder/releases)
+
+```mermaid
+flowchart LR
+    R["Robot · ROS 2"] -->|Zenoh over Ethernet| P["Raspberry Pi 5"]
+    B["Local browser"] <-->|Control and status| P
+    L["LoRa remote"] <-->|Optional radio link| P
+    P -->|Save locally| S["SSD · MCAP"]
+    S -.->|Optional upload| C["Cloud · synchronized replay"]
+```
+
+## Example · Investigating a robot stop
+
+1. **Choose the evidence.** Select camera images, joint positions, velocities and controller status in the browser. For continuous capture, start and stop a normal recording.
+2. **Capture the event.** In Event Recorder, the Pi keeps a rolling buffer in RAM. With the default settings an alarm saves the previous 5 seconds and the following 10 seconds. If a second alarm arrives 8 seconds later, merging keeps both markers and extends the recording to 18 seconds after the first alarm.
+3. **Review the sequence.** Open the local MCAP bag or upload it to the cloud. Jump to a trigger marker and scrub up to four topics together to compare the controller report with motion and video.
+
+## Measured results
+
+| Bench test | Observation |
+| --- | --- |
+| Sustained recording over Gigabit Ethernet | 39,600 of 39,600 messages saved at 110 MiB/s for 180 seconds |
+| Triggered capture with four simulated 20 Hz streams | All 1,200 messages in the requested 15-second window were present |
+| RealSense D435i | 565 messages across five streams and two MCAP segments |
+
+These are separate tests on the [documented hardware and workloads](docs/pi-validation.md). This repository provides the operator guides, installers, integration examples and release downloads for a prepared recorder.
 
 ## Start here
 
