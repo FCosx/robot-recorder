@@ -18,6 +18,42 @@ class AlignmentTests(unittest.TestCase):
     def snapshot(self,state='idle',name=None,segments=None):
         self.api.value.update(state=state,name=name,segment_count=segments)
         return self.agent.handle(Request(Op.STATUS,1))
+    def test_event_monitor_is_read_only_even_during_metadata_and_empty_first_chunk(self):
+        self.remote.synchronized=True
+        name='event-monitor-'+'0a'*12
+        for state,size,expected in [('recording',None,'monitoring'),('recording',0,'event_recording'),
+                                    ('recording',8192,'event_recording'),('recording',None,'monitoring'),
+                                    ('stopping',None,'event_stopping')]:
+            self.api.value.update(elapsed_seconds=None,bag_bytes=size)
+            reply=self.snapshot(state,name,1 if size else None)
+            for part in (reply,replace(reply,op=Op.BAG_INFO,data=b'')):
+                self.remote.accept_snapshot(Response.decode(part.encode(bytes(32)),bytes(32)))
+                d=self.remote.status()
+                self.assertEqual(d['status']['state'],expected)
+                self.assertIsNone(d['status']['name'])
+                self.assertFalse(d['can_start'] or d['can_stop'])
+                with self.assertRaises(ValueError):
+                    self.remote.submit(Op.STOP)
+                self.assertTrue(self.remote.queue.empty())
+        self.remote.accept_snapshot(self.snapshot())
+        self.assertTrue(self.remote.status()['can_start'])
+        self.assertTrue(self.remote.completion_refresh_due)
+        self.assertFalse(self.remote.status()['completion_pending'])
+        self.assertIsNone(self.remote.completion_target)
+
+    def test_normal_wait_remains_stoppable_and_does_not_inherit_event_state(self):
+        self.remote.synchronized=True
+        self.remote.accept_snapshot(self.snapshot('recording','event-monitor-'+'b'*24))
+        for name in ['recording-20261224-123000','event-monitor-test','event-monitor-'+'x'*24]:
+            self.api.value.update(elapsed_seconds=None,bag_bytes=0)
+            self.remote.accept_snapshot(self.snapshot('recording',name))
+            self.assertEqual(self.remote.status()['status']['state'],'starting')
+            self.assertTrue(self.remote.status()['can_stop'])
+        self.api.value.update(elapsed_seconds=1.5)
+        self.remote.accept_snapshot(self.snapshot('recording',name))
+        self.assertEqual(self.remote.status()['status']['state'],'recording')
+        self.assertTrue(self.remote.status()['can_stop'])
+
     def test_compact_status_survives_interleaved_metadata(self):
         name=self.api.rows[0]['name']
         status=self.snapshot('recording',name,7)

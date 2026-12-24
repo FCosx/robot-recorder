@@ -62,7 +62,9 @@ class InstallerTests(unittest.TestCase):
                     self.assertNotIn('当前密码为',archive.read(name).decode())
         result=self.install()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertTrue((self.target/'docs/user-manual.md').is_file())
+        for guide in ('user-manual', 'lora-remote', 'trigger-integration'):
+            for lang in ('', '.zh-CN'):
+                self.assertTrue((self.target / f'docs/{guide}{lang}.md').is_file())
 
     def test_encrypted_first_install_then_update_without_passcode_or_openssl(self):
         encrypted, bundle = self.encrypted_bundle()
@@ -141,9 +143,14 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((self.target / 'vendor/pyserial-LICENSE.txt').is_file())
         self.assertTrue((self.target / 'lora/launcher.py').is_file())
         self.assertTrue((self.root/'data/applications/robot-recorder-lora.desktop').is_file())
-        for name in ('lora-remote.md','lora-remote.en.md','lora-remote.zh-CN.md'):
-            if (ROOT/'docs'/name).is_file():
-                self.assertEqual((self.target/'docs'/name).read_bytes(),(ROOT/'docs'/name).read_bytes())
+        for guide in ("lora-remote", "user-manual"):
+            english = ROOT / "docs" / (guide + ".en.md")
+            if not english.exists():
+                english = ROOT / "docs" / (guide + ".md")
+            for suffix in (".md", ".en.md", ".zh-CN.md"):
+                name = guide + suffix
+                source = ROOT / "docs" / name if suffix == ".zh-CN.md" else english
+                self.assertEqual((self.target / "docs" / name).read_bytes(), source.read_bytes())
         # -S excludes the system pySerial. The installed launcher supplies its own.
         check = subprocess.run([sys.executable, '-S', '-c',
             'import runpy,sys; runpy.run_path(sys.argv[1],run_name="serial_probe"); import serial; print(serial.__file__); print(serial.__version__)',

@@ -1,0 +1,11 @@
+# Copy to ~/.config/snap/trigger.yaml on the robot. Match the publisher's ROS domain.
+version: 1
+ros_domain_id: 0
+topic: /snap/event_recorder/trigger
+profile: snap
+
+# Call send("bench_test") once per new event. The value becomes the saved reason.
+# The map alone never publishes triggers. Keep the test key for the first check.
+events:
+  bench_test: test_event
+  joint_3_warning: collision_warning joint=3

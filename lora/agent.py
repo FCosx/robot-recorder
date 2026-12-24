@@ -92,18 +92,24 @@ class RecorderAPI:
             raise ValueError("Invalid recording name")
         return self.request(f"/api/recordings/{name}/info?compact=1", timeout=5)
 
-    def delete(self, name):
+    def copies(self, names):
+        try:
+            return self.request('/api/cloud/copies', {'names':names[:256]}, timeout=4)['copies']
+        except (OSError, KeyError, ValueError, RuntimeError, APIRejected):
+            return {}
+
+    def delete(self, name, confirmed=None):
         if not RECORDING_NAME.fullmatch(name):
             raise ValueError("Invalid recording name")
-        return self.request(f"/api/recordings/{name}/delete", {"name": name}, timeout=5)
+        return self.request(f"/api/recordings/{name}/delete", {"name": name, "confirmed_copy":confirmed}, timeout=5)
 
     def cloud(self):
         return self.request('/api/cloud', timeout=3)
 
-    def upload(self, name):
+    def upload(self, name, reupload=False):
         if not RECORDING_NAME.fullmatch(name):
             raise ValueError('Invalid recording name')
-        return self.request(f'/api/recordings/{name}/upload', {'name': name}, timeout=5)
+        return self.request(f'/api/recordings/{name}/upload', {'name': name, 'reupload':reupload}, timeout=5)
 
     def upload_mode(self, mode):
         return self.request('/api/cloud', {'mode': mode}, timeout=3)
@@ -220,6 +226,15 @@ class Agent:
                              "h": {row["name"]: row["health"] for row in rows if row.get("health")},
                              "u": [(row.get("upload") or {}).get("state") for row in rows],
                              "t": page["total"], "n": page["next_offset"]}
+                    names = [row['name'] for row in rows if (row.get('upload') or {}).get('state') == 'uploaded']
+                    if names and hasattr(self.api, 'copies'):
+                        copies = self.api.copies(names)
+                        value['c'] = [copies.get(row['name']) for row in rows]
+                elif selector.startswith(b'?'):
+                    name = selector[1:].decode('ascii')
+                    if not RECORDING_NAME.fullmatch(name):
+                        return self.snapshot(request, Result.INVALID_RECORDING)
+                    value = {'copy': self.api.copies([name]).get(name, 'unknown')}
                 else:
                     name = selector.decode("ascii")
                     if not RECORDING_NAME.fullmatch(name):
@@ -385,14 +400,21 @@ class Agent:
             if request.op == Op.DELETE and status["state"] != "idle":
                 return Result.BUSY
             cached = self.recording_transfers.get(Op.RECORDINGS)
-            if (len(request.data) != 16 or cached is None or request.data[:8] != cached["revision"]
+            flag = request.data[16:]
+            allowed = (b'', b'A', b'!') if request.op == Op.DELETE else (b'', b'R')
+            if (len(request.data) < 16 or flag not in allowed or cached is None or request.data[:8] != cached["revision"]
                     or self.clock() - cached["created"] > 3600):
                 return Result.INVALID_RECORDING
-            name = next((row[0] for row in cached["value"]["r"] if recording_token(row[0]) == request.data[8:]), None)
+            name = next((row[0] for row in cached["value"]["r"] if recording_token(row[0]) == request.data[8:16]), None)
             if name is None or not self.fresh(request):
                 return Result.INVALID_RECORDING
             if request.op == Op.UPLOAD:
-                self.api.upload(name)
+                if flag:
+                    self.api.upload(name, reupload=True)
+                else:
+                    self.api.upload(name)
+            elif flag:
+                self.api.delete(name, confirmed='available' if flag == b'A' else 'risk')
             else:
                 self.api.delete(name)
         return Result.ACCEPTED

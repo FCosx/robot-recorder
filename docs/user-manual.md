@@ -1,8 +1,10 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.17.0
+**English** | [简体中文](user-manual.zh-CN.md) · v0.18.0
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
+
+[Normal recording](#normal-recording) · [Event Recorder](#event-recorder) · [Robot trigger setup](trigger-integration.md) · [Cloud](#cloud-library)
 
 ## First-time setup
 
@@ -25,7 +27,7 @@ curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
 bash /tmp/install_robot_bridge.sh
 ```
 
-Enter the robot’s sudo password if prompted. Wait for **Setup complete** and resolve any **FAIL** below. The installer detects ROS and the domain (fallback 0), installs a prebuilt bridge and registers the robot. The service starts at boot. Close the terminal. No workspace setup or repeat installation is needed for normal use.
+Enter the robot’s sudo password if prompted. Wait for **Setup complete** and resolve any **FAIL** below. The installer detects ROS and the domain (fallback 0), installs a prebuilt bridge and registers the robot. The service starts at boot. Close the terminal. Normal use needs no repeat installation. The optional trigger adapter and YAML example are installed with the bridge.
 
 ### 4. Open the recorder after setup
 
@@ -35,19 +37,31 @@ Enter the robot’s sudo password if prompted. Wait for **Setup complete** and r
 
 Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.
 
-## Record
+## Normal recording
 
 1. **Available topics** automatically shows the only online registered robot. When prompted, choose one under **Robot**. Both interfaces control the same source. To change robots, finish recording first.
 2. Check **Robot ROS domain**. If needed, enter the publishers’ domain and choose **Apply domain** while idle. It is saved for that robot. The Pi stays on domain 1.
 3. Use **Refresh topics** for a fresh bandwidth estimate. Select topics. Optionally set a size or time limit in **Split MCAP files**. Leave both blank for one file.
-4. When **Ready to record** appears, select **Begin recording**. Choose **Stop recording** to finish. Wait for finalization.
+4. In **Normal recording**, select **Begin recording**. Check any missing publishers. The timer starts on the first sample. Confirm data arrives on every selected topic. Choose **Stop recording** to finish. Wait for finalization.
 5. In **Recordings**, use **View topics** for counts and rates or **Download** for a TAR file on the browser device. **Delete** permanently removes the local copy.
 
 **If the robot disconnects**, the Pi blocks new starts once it detects the outage. The topic list refreshes automatically after reconnection. An active recording stays on the same robot and can still be stopped. Data missed during the outage cannot be recovered. Check the recording warning before using the bag.
 
+## Event Recorder
+
+Use **SNAP Local**. Stop ordinary recording before monitoring, and stop monitoring before switching back. A manual test needs no trigger configuration.
+
+1. Select the robot and the data topics you want to keep. Choose **Event Recorder**. Leave the trigger topic unselected. The defaults are 5 s before and 10 s after. Choose 2, 3 or 5 s before and 5, 10, 15 or 20 s after.
+2. Choose **Start monitoring**. The Pi keeps a rolling history in RAM. Wait for **Ready for a trigger** before reproducing the issue. If you see **Waiting for data**, check the publishers.
+3. Choose **Trigger now** once for a manual test. For automatic triggers, [connect the robot callback](trigger-integration.md). The file `~/.config/snap/trigger.yaml` belongs on the robot. Its program must call `send()` when an event occurs. Copying the file alone cannot trigger a capture.
+4. Let **Saving event** finish. In **Recordings → View topics**, check trigger time, reason, counts and integrity warnings. Keep `event.yaml` with the download. After upload, click a trigger marker in the cloud **Preview** timeline to jump to it.
+5. Monitoring resumes automatically after saving. Choose **Stop monitoring** and let any active event finish before shutdown. Closing the page leaves monitoring active. Stopping without a trigger creates no bag.
+
+**Merge overlapping triggers** is on by default. With the default window, a second trigger 8 s later extends the same bag to about 18 s after the first trigger and keeps both markers. Turning merging off rejects new triggers during capture. Triggers do not queue during finalization or the 3 s cooldown. The Pi uses trigger arrival time with about 100 ms of margin on each side.
+
 ## Safe shutdown
 
-Finish recording and transfers. From a computer that can reach the Pi, run
+Finish recording, stop event monitoring and finish transfers. From a computer that can reach the Pi, run
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
@@ -63,7 +77,7 @@ The [LoRa guide](lora-remote.md) covers control and status without an IP connect
 
 - In **Recordings**, check **Cloud connected** and the route. The Pi prefers the router and can fall back to connected Wi-Fi when the router has no internet. The robot link stays wired.
 - **Manual upload** is the default. Choose **Upload to cloud** for a finished bag. Confirm **Automatic upload** to also upload earlier pending bags while idle. **Stop uploads** returns to manual mode. **Resume upload** restarts pending work.
-- The Pi compresses losslessly and gives recording priority. Wait for **Uploaded to cloud** before deleting any local copy.
+- The Pi compresses losslessly and prioritizes recording. Before local deletion, confirm **In cloud**. **Previously uploaded** only confirms upload history. For **In cloud trash**, restore the cloud copy first. For **Removed from cloud**, choose **Re-upload** manually.
 - Sign in to [SNAP Cloud](https://154.8.234.96/) with an account supplied privately. Filter by date or tags. Use **Preview** for one topic or up to four synchronized topics. Drag the timeline to inspect an event. Edit tags via the recording menu. Where enabled, **Quick Summary** generates a draft on request. Check it against the recording.
 - **Download bag** saves a TAR on the browser device. Extract it with `metadata.yaml` and all referenced `.mcap` files together. Sign out on shared devices.
 
@@ -99,7 +113,7 @@ A wired **browser-only** Linux laptop without a recorder address can use this ne
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.17.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```
@@ -197,7 +211,7 @@ A slow/event-driven topic may time out even with a working link. Keep suspicious
 <details>
 <summary>Cloud preview, storage and account help</summary>
 
-- **Upload missing**: confirm **Uploaded to cloud**, then refresh the cloud library. An unfinished upload is not listed as complete. Radio connection does not imply cloud connection. Compression needs temporary Pi space; resume may repeat preparation/checks.
+- **Upload missing**: confirm **In cloud**, then refresh the cloud library. An unfinished upload is not listed as complete. Radio connection does not imply cloud connection. Compression needs temporary Pi space; resume may repeat preparation/checks.
 - **Preview**: Fast caps images at 480×270; HD at 1280×720, preserving aspect ratio without enlarging smaller images. Both are sampled previews; original/downloaded files stay unchanged. First preparation may wait/buffer. **Stop loading** cancels preparation; **Retry preview** retries. Depth uses distance colours; black means no return. PointCloud2 supports 3D rotation/zoom/**Reset view**/**Fit**, with XY fallback; dedicated 2D LaserScan display remains future work.
 - **Cloud storage**: local Delete affects only the Pi copy. Administrators can move cloud recordings to **Trash**, **Restore** them, or confirm **Delete permanently** to free space. Trash still uses storage. Automatic deletion is off; independent bag backups are not promised.
 - **Accounts**: the maintainer creates users in **Users → Create account** and shares temporary passwords privately. Users set their own password at first sign-in. Administrators can reset/delete other accounts; this keeps recordings. The sole administrator uses **Change password** and cannot be deleted/randomly reset. Ordinary users need only their cloud website account, not a server or cloud-provider login.

@@ -31,8 +31,12 @@ def post(url, body, key=None, timeout=3):
     headers = {'Content-Type': 'application/json'}
     if key:
         headers['Authorization'] = 'Bearer ' + key
+    opener = build_opener(ProxyHandler({}))
+    if 'clock' in body and 'claim' not in body:
+        # Do not charge local HTTP/TLS context setup time to the network.
+        body['clock']['tx'] = time.time_ns()
     request = Request(url, data=json.dumps(body).encode(), headers=headers)
-    with build_opener(ProxyHandler({})).open(request, timeout=timeout) as response:
+    with opener.open(request, timeout=timeout) as response:
         return json.load(response)
 
 
@@ -99,6 +103,7 @@ def run_manager(settings_path, launch, wired_route):
     authorized = False
     waiting = False
     last_error = 0
+    clock_sample = None
     try:
         while not stopping:
             from urllib.parse import urlsplit
@@ -117,7 +122,17 @@ def run_manager(settings_path, launch, wired_route):
                 if not authorized and not wired_route(urlsplit(settings['pi_url']).hostname):
                     time.sleep(1)
                     continue
+                # Return receive/send wall times on the next normal heartbeat.
+                # This bridge never sets the robot clock or touches its NTP policy.
+                body['clock_v'] = 1
+                if clock_sample:
+                    body['clock'] = dict(clock_sample, tx=time.time_ns())
+                    clock_sample = None
                 response = post(settings['pi_url'] + '/api/robot-control/exchange', body, credentials['key'], timeout=1.5)
+                received = time.time_ns()
+                nonce = response.get('clock_nonce')
+                if isinstance(nonce, str) and len(nonce) == 24:
+                    clock_sample = dict(nonce=nonce, rx=received)
                 authorized = not response.get('standby', False)
                 if not authorized:
                     stop_child(child)

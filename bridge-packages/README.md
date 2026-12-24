@@ -1,6 +1,6 @@
 # Corrected Zenoh bridge packages — Pi main
 
-The prepared Pi serves verified x86_64 and ARM64 source-bridge packages for ROS 2 Humble/Jazzy (glibc 2.35 or newer). Users run the manual's setup command; no compilation is required. Matching archives are included in [Pi v0.17.0](https://github.com/FCosx/robot-recorder/releases/tag/v0.17.0). The catalog pins upstream Zenoh 1.10.1, the combined patch, archive checksums and binary checksums. Archives include BUILD.json and upstream notices.
+The prepared Pi serves verified x86_64 and ARM64 source-bridge packages for ROS 2 Humble/Jazzy (glibc 2.35 or newer). Users run the manual's setup command; no compilation is required. Matching archives are included in [Pi v0.18.0](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.0). The catalog pins upstream Zenoh 1.10.1, the combined patch, archive checksums and binary checksums. Archives include BUILD.json and upstream notices.
 
 **route-listener-v2** retains the listener-lifetime duplication correction and uses live VOLATILE history for Image/CompressedImage routes. Calibration/TF and other non-image retained topics keep their semantics. Source setup provisions bounded 4-MiB DDS receive buffers and persists a sufficient kernel ceiling, including when the runtime ceiling was already sufficient. Higher runtime/managed limits are preserved; unmanaged configuration is not overwritten. No robot routes, publishers or workspaces are changed.
 

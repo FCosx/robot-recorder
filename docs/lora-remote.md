@@ -1,6 +1,6 @@
 # SNAP · LoRa remote
 
-**English** | [简体中文](lora-remote.zh-CN.md) · v0.17.0
+**English** | [简体中文](lora-remote.zh-CN.md) · v0.18.0
 
 Complete the [robot setup](user-manual.md) first. The radio carries commands and status. Sensor data travels over Ethernet and recordings stay on the Pi. The operator laptop needs Linux, Python 3, OpenSSL and a paired USB radio. No ROS installation or Pi IP address is required.
 
@@ -10,7 +10,7 @@ If updating, stop the existing controller first with `python3 -B ~/robot-recorde
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.17.0/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.18.0/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -23,15 +23,19 @@ On first installation, enter the pairing passcode supplied privately by the main
 2. Wait for **Radio connected** at [127.0.0.1:8081](http://127.0.0.1:8081/) on this laptop. The page is local to the operator laptop. Only one controller should use the radio.
 3. One online robot connects automatically. If prompted, choose **Robot** in **Available topics**. Check **Robot ROS domain**, click **Refresh topics** and select topics. Optionally set **Split MCAP files**.
 4. Choose **Begin recording** and wait for confirmation from the Pi. Click **Stop recording** and wait for finalization. If the reply is lost, check the next status before retrying.
-5. **Refresh recordings** lists saved bags. **View topics** shows counts and warnings. **Delete** removes the Pi copy. Use the Pi page or [cloud library](user-manual.md#cloud-library) for downloads.
+5. **Refresh recordings** lists saved bags. **View topics** shows counts and warnings. Check **In cloud** before using **Delete** to remove a Pi copy. Use the Pi page or [cloud library](user-manual.md#cloud-library) for downloads.
 
-The Pi and radio pages share one robot selection. If the robot link drops, starting is blocked after detection. An active recording remains on that robot. With a working radio you can still stop it. Reconnection refreshes the topic list but cannot recover missing data.
+The Pi and radio pages share one robot selection. If the robot link drops, starting is blocked after detection. An active normal recording remains on that robot. With a working radio you can still stop it. Reconnection refreshes the topic list but cannot recover missing data.
 
 Closing the browser leaves the controller running. Stop it explicitly with
 
 ```bash
 python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 ```
+
+## Event monitoring
+
+Start and stop monitoring in [SNAP Local](user-manual.md#event-recorder). LoRa shows **Event monitoring**, then **Recording event** during capture, then returns to monitoring. Ordinary recording controls are disabled during monitoring. Confirm trigger readiness and saved results on the Local page.
 
 ## Troubleshooting
 

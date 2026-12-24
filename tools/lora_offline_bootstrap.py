@@ -93,7 +93,8 @@ def install_path(name):
         return False
     return (name in ("tools/lora_recorder.py", "tools/lora_offline_bootstrap.py", "tools/desktop_shortcuts.py", "hardware_status.py",
                     "docs/lora-remote.md", "docs/lora-remote.en.md", "docs/lora-remote.zh-CN.md",
-                    "docs/user-manual.md", "docs/user-manual.en.md", "docs/user-manual.zh-CN.md")
+                    "docs/user-manual.md", "docs/user-manual.en.md", "docs/user-manual.zh-CN.md",
+                    "docs/trigger-integration.md", "docs/trigger-integration.zh-CN.md")
             or (name.startswith("lora/") and path.suffix in (".py", ".html", ".service", ".txt"))
             or (name.startswith("vendor/serial/") and path.suffix == ".py")
             or name == "vendor/pyserial-LICENSE.txt")

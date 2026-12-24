@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import queue
+import re
 import secrets
 import sqlite3
 import threading
@@ -15,11 +16,27 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
 FRESH_SECONDS = 15
+
+# Recorder.event_command reserves this name for the session, never for a bag.
+# Every reply (including metadata chunks) carries it, even on older agents.
+EVENT_SESSION = re.compile(r"event-monitor-[0-9a-f]{24}")
+
+
+def event_state(reply):
+    if not reply or not EVENT_SESSION.fullmatch(reply.name or ""):
+        return None
+    if reply.state == State.STOPPING:
+        return "event_stopping"
+    if reply.state in (State.STARTING, State.RECORDING):
+        # Pi reports a size only while there is an active event ID. Zero
+        # bytes is valid before the writer has flushed the first chunk.
+        return "monitoring" if reply.bag_bytes == UNKNOWN64 else "event_recording"
+    return None
 
 
 def validate_notice(value):
@@ -80,6 +97,7 @@ class Remote:
         self.recordings = []
         self.recordings_health = {}
         self.recordings_upload = {}
+        self.copies_checked = {}
         self.cloud = None
         self.cloud_transfer = None
         self.upload_revision = None
@@ -122,6 +140,9 @@ class Remote:
             age = None if self.received_at is None else max(0, time.monotonic() - self.received_at)
             online = age is not None and age <= FRESH_SECONDS
             data = self.latest.as_dict() if self.latest else {"state": "unknown"}
+            event = event_state(self.latest)
+            if event:
+                data.update(state=event, name=None, elapsed_seconds=None, can_start=False)
             if self.latest and self.segment_sample and self.segment_sample[:2] == (self.latest.boot, self.latest.recording):
                 data["segment_count"] = self.segment_sample[2]
                 data['robot_link'], data['robot_link_interrupted'] = self.segment_sample[3:]
@@ -136,7 +157,8 @@ class Remote:
                 "fresh_seconds": FRESH_SECONDS,
                 "completed_recording": self.completed_recording if completed_age is not None and completed_age < 10 else None,
                 "completion_age_seconds": completed_age,
-                "completion_pending": self.completion_refresh_due or bool(self.data_transfer and self.data_transfer.get("completion")),
+                "completion_pending": bool(self.completion_target and (self.completion_refresh_due or
+                                           (self.data_transfer and self.data_transfer.get("completion")))),
                 "topics": self.catalog, "topics_revision": self.catalog_revision.hex(),
                 "topics_loading": self.topic_transfer is not None,
                 "topics_received_bytes": len(self.topic_transfer["data"]) if self.topic_transfer else 0,
@@ -151,13 +173,18 @@ class Remote:
                 "bandwidth_error": self.bandwidth_error,
                 "bandwidth_loading": self.bandwidth_enabled,
                 "recordings": self.recordings, "recordings_revision": self.recordings_revision.hex(),
-                "recordings_upload": self.recordings_upload, "cloud": self.cloud if online else None,
+                "recordings_upload": {
+                    name: {k:v for k,v in upload.items()
+                           if k != 'copy' or time.monotonic() - self.copies_checked.get(name, 0) < 120}
+                    for name, upload in self.recordings_upload.items()},
+                "cloud": self.cloud if online else None,
                 "recordings_health": self.recordings_health,
                 "recordings_total": self.recordings_total, "recordings_next": self.recordings_next,
                 "recordings_offset": self.recordings_offset,
                 "recordings_loaded": self.recordings_loaded, "recording_info": self.recording_info,
                 "recordings_error": self.recordings_error,
                 "metadata_loading": self.data_transfer is not None,
+                "checking_copy": bool(self.data_transfer and "checked" in self.data_transfer),
                 "metadata_name": self.data_transfer["name"] if self.data_transfer else None,
                 "metadata_progress": (int(100 * len(self.data_transfer["transfer"].data) / self.data_transfer["transfer"].total)
                                       if self.data_transfer and self.data_transfer["transfer"].total else 0),
@@ -300,7 +327,20 @@ class Remote:
                                   "name": name, "transfer": JSONTransfer()}
             self.recordings_error = None
 
-    def delete_recording(self, name, revision):
+    def check_copy(self, name):
+        # One small authenticated metadata response, independent of topic details.
+        with self.lock:
+            self.check_metadata_ready()
+            if (not isinstance(name, str) or not RECORDING_NAME.fullmatch(name)
+                    or not any(row[0] == name for row in self.recordings)):
+                raise ValueError('Refresh recordings before deleting')
+            transfer = {"op":Op.BAG_INFO, "selector":b'?' + name.encode('ascii'), "name":name,
+                        "transfer":JSONTransfer(), "checked":threading.Event()}
+            self.data_transfer = transfer
+        transfer['checked'].wait(10)
+        return transfer.get('copy','unknown')
+
+    def delete_recording(self, name, revision, confirmed=None):
         with self.lock:
             self.check_metadata_ready()
             if (self.latest.state != State.IDLE or not isinstance(name, str)
@@ -308,9 +348,10 @@ class Remote:
                     or not any(row[0] == name for row in self.recordings)):
                 raise ValueError("Stop recording, refresh recordings and select the bag to delete")
             self.pending, self.delete_target = "delete", name
-            self.queue.put_nowait((Op.DELETE, self.latest, self.recordings_revision + recording_token(name)))
+            flag = {'available':b'A', 'risk':b'!'}.get(confirmed, b'')
+            self.queue.put_nowait((Op.DELETE, self.latest, self.recordings_revision + recording_token(name) + flag))
 
-    def upload_recording(self, name, revision):
+    def upload_recording(self, name, revision, reupload=False):
         with self.lock:
             self.check_metadata_ready()
             if (not self.cloud or not self.cloud.get('configured') or self.cloud.get('reachable') != 'reachable'
@@ -318,7 +359,8 @@ class Remote:
                     or not isinstance(name, str) or not any(row[0] == name for row in self.recordings)):
                 raise ValueError('Refresh recordings and select a bag to upload')
             self.pending, self.delete_target = 'upload', name
-            self.queue.put_nowait((Op.UPLOAD, self.latest, self.recordings_revision + recording_token(name)))
+            self.queue.put_nowait((Op.UPLOAD, self.latest, self.recordings_revision + recording_token(name)
+                                   + (b'R' if reupload else b'')))
 
     def set_upload_mode(self, mode):
         with self.lock:
@@ -382,6 +424,12 @@ class Remote:
                         raise ValueError('Invalid upload state')
                 self.upload_revision = None
                 self.cloud_transfer = None
+                copies = value.get('c', [])
+                if isinstance(copies, list) and len(copies) == len(rows):
+                    for row, copy in zip(rows, copies):
+                        if copy in ('available','trash','removed') and uploads.get(row[0],{}).get('state') == 'uploaded':
+                            uploads[row[0]]['copy'] = copy
+                self.copies_checked = {n:time.monotonic() for n,u in uploads.items() if u.get("copy")}
                 self.recordings_upload = uploads
                 self.recordings = rows
                 self.recordings_health = health
@@ -398,6 +446,15 @@ class Remote:
                     self.completion_refresh_due = False
                 elif transfer.get("completion"):
                     self.completion_target = None
+            elif 'checked' in transfer:
+                copy = value.get('copy')
+                if copy in ('available','trash','removed','unknown'):
+                    transfer['copy'] = copy
+                    upload = self.recordings_upload.get(transfer['name'], {})
+                    if upload.get('state') == 'uploaded':
+                        upload['copy'] = copy
+                        self.copies_checked[transfer['name']] = time.monotonic()
+                transfer['checked'].set()
             else:
                 topics = value.get("topics")
                 if (not all(number(value.get(field)) for field in ("s", "d", "m"))
@@ -410,8 +467,17 @@ class Remote:
                 self.recording_info[transfer["name"]] = value
             self.data_transfer = None
         except (ValueError, zlib.error, KeyError, TypeError) as error:
+            if 'checked' in transfer:
+                transfer['checked'].set()
             self.recordings_error = str(error)
             self.data_transfer = None
+
+    def _phase(self, name, state, progress):
+        value = dict(state=state, progress=progress)
+        old = self.recordings_upload.get(name, {})
+        if state == 'uploaded' and old.get('state') == state and old.get('copy'):
+            value['copy'] = old['copy']
+        return value
 
     def next_cloud_request(self):
         if (not self.cloud or not self.recordings_loaded or self.pending or
@@ -436,7 +502,7 @@ class Remote:
                     or len(values) != len(self.recordings) or type(value.get('v')) is not int
                     or any(type(number) is not int or not -1 <= number < len(CLOUD_PHASES) for number in values)):
                 raise ValueError('Invalid cloud states')
-            self.recordings_upload = {row[0]: {'state': CLOUD_PHASES[number], 'progress':100 if CLOUD_PHASES[number]=='uploaded' else 0}
+            self.recordings_upload = {row[0]: self._phase(row[0], CLOUD_PHASES[number], 100 if CLOUD_PHASES[number]=='uploaded' else 0)
                                      for row, number in zip(self.recordings,values) if number >= 0}
             self.upload_revision = value['v']
             self.cloud_transfer = None
@@ -522,7 +588,9 @@ class Remote:
             self.upload_revision = None
         elif (previous is not None and previous.name and previous.state in (State.STARTING, State.RECORDING, State.STOPPING)
               and response.state == State.IDLE and response.flags & 16):
-            self.completion_target = previous.name
+            # Refresh the list after disarming, but never announce a saved bag
+            # for a session that could have produced zero or multiple events.
+            self.completion_target = None if event_state(previous) else previous.name
             self.completion_refresh_due = True
             self.completed_recording = None
             self.completed_at = None
@@ -550,7 +618,7 @@ class Remote:
             if self.cloud:
                 for row in self.recordings:
                     if recording_token(row[0]).hex() == self.cloud.get('recording_token'):
-                        self.recordings_upload[row[0]] = {k: self.cloud[k] for k in ('state', 'progress')}
+                        self.recordings_upload[row[0]] = self._phase(row[0], self.cloud['state'], self.cloud['progress'])
             self.segment_sample = (response.boot, response.recording, telemetry['segment_count'],
                                    telemetry['robot_link'], telemetry['robot_link_interrupted'])
         if self.latest is not None and self.latest.boot != response.boot and response.op != Op.SYNC:
@@ -747,7 +815,7 @@ def make_handler(remote, port):
             if (not self.valid_host() or self.headers.get("X-LoRa-Control") != token
                     or (origin is not None and origin != "http://" + self.headers.get("Host", ""))):
                 return self.reply(403, {"error": "Open the local control page before sending commands"})
-            if self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
+            if self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/check-copy", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
                 return self.reply(404, {"error": "Unknown endpoint"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -767,17 +835,19 @@ def make_handler(remote, port):
                 elif self.path == "/api/cloud-stop":
                     remote.stop_uploads()
                 elif self.path == "/api/upload":
-                    remote.upload_recording(body.get("name"), body.get("revision"))
+                    remote.upload_recording(body.get("name"), body.get("revision"), body.get("reupload") is True)
                 elif self.path == "/api/topics":
                     remote.refresh_topics()
                 elif self.path == "/api/recordings":
                     remote.refresh_recordings(body.get("offset", 0))
                 elif self.path == "/api/recording-info":
                     remote.fetch_recording(body.get("name"))
+                elif self.path == "/api/check-copy":
+                    return self.reply(200, {'copy': remote.check_copy(body.get('name'))})
                 elif self.path == "/api/delete":
                     if body.get("confirm") is not True:
                         raise ValueError("Confirm deletion of this recording first")
-                    remote.delete_recording(body.get("name"), body.get("revision"))
+                    remote.delete_recording(body.get("name"), body.get("revision"), body.get("confirmed_copy"))
                 elif self.path == "/api/start":
                     if body.get("mode", "selected") != "selected":
                         raise ValueError("Select the topics to record")

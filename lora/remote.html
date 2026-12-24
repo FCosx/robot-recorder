@@ -147,7 +147,15 @@
     .recording:last-child { padding-bottom:0; }
     .recording-title { grid-column:1; display:flex; gap:6px 10px; align-items:center; flex-wrap:wrap; font-weight:650; color:var(--ink); font-size:1rem; }
     .recording-badge { font-size:.76rem; font-weight:600; padding:3px 7px; border-radius:6px; }
-    .upload-badge { color:#146848; background:#e7f6ef; }
+    .upload-badge { color:#516379; background:#edf2f7; }
+    .upload-badge.available {color:#146848;background:#e7f6ef}
+    .upload-badge.trash,.upload-badge.removed {color:#874500;background:#fff1d5}
+    #copy-dialog {width:min(26rem,90vw);padding:22px;border:0;border-radius:16px;color:var(--ink)}
+    #copy-dialog::backdrop {background:#0b233f66}
+    #copy-dialog h3 {margin:0}
+    #copy-name {overflow-wrap:anywhere;font-weight:600}
+    #copy-note {line-height:1.45}
+    #copy-dialog .recording-actions {justify-content:flex-end}
     .recording:has(.upload-badge:not([hidden])) :is([data-upload-name],[data-bag-action=upload]):disabled { display:none; }
     .recording-meta { grid-column:1; display:flex; flex-wrap:wrap; gap:2px 0; color:var(--muted); font-size:.84rem; }
     .recording-meta span+span::before { content:"·"; margin:0 8px; color:#7e959e; }
@@ -361,6 +369,18 @@
       <details><summary>About radio updates</summary><p>The timer is a local estimate between replies. Topic lists, recording lists and details load in small radio chunks when requested. Refreshing topics also requests one short robot-side rate estimate; radio delivery can take longer. Start and Stop have priority over the next chunk.</p></details>
     </footer>
   </main>
+  <dialog id="copy-dialog" aria-labelledby="copy-title" aria-describedby="copy-note">
+    <form method="dialog">
+      <h3 id="copy-title">Delete from recorder?</h3>
+      <p id="copy-name"></p>
+      <p id="copy-note" role="status"></p>
+      <div class="recording-actions">
+        <button class="secondary" autofocus value="cancel">Cancel</button>
+        <button class="stop" id="copy-confirm" disabled value="delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
 const $=id=>document.getElementById(id);
 let sending=false,localAction=null,stopRequestActive=false,lastStatus=null,topicRevision=null,topicNames=[],chosen=new Set(),recordingsKey=null,deletingName=null,uploadingName=null;
@@ -371,8 +391,8 @@ function time(n){if(n==null)return '—';const s=Math.floor(n);return [Math.floo
 function duration(n){return n==null?'—':n.toFixed(1)+' s'}
 function count(n){return n==null?'—':n.toLocaleString()}
 function robotLinkWarning(data) {
- const active=['starting','recording','stopping'].includes(data.state);
- if(data.robot_link==='lost')return 'Robot connection unavailable'+(active&&data.state!=='stopping'?' · recording continues':'');
+ const active=['starting','recording','stopping','monitoring','event_recording','event_stopping'].includes(data.state);
+ if(data.robot_link==='lost')return 'Robot connection unavailable'+(active&&data.state==='recording'?' · recording continues':'');
  if(active&&(data.robot_link_interruptions>0||data.robot_link_interrupted))return 'Robot link interrupted during recording';
  return '';
 }
@@ -385,6 +405,9 @@ function statusPresentation(d){
  const s=d.status;
  if(!d.radio_connected)return {kind:'offline',title:d.age_seconds==null?'Connecting to recorder…':'Recorder status outdated',detail:d.error||'Waiting for a fresh recorder reply.'};
  if(d.synchronized===false)return {kind:'offline',title:'Synchronizing with recorder',detail:'Wait for radio synchronization before sending a command.'};
+ if(s.state==='monitoring')return {kind:'ready',title:'Event monitoring',detail:'Manage in SNAP Local.'};
+ if(s.state==='event_recording')return {kind:'recording',title:'Recording event',detail:'Manage in SNAP Local.'};
+ if(s.state==='event_stopping')return {kind:'stopping',title:'Stopping event monitoring…',detail:''};
  if(d.pending==='start'&&s.state==='idle')return {kind:'recording',title:'Preparing to record',detail:'Start sent · waiting for recorder acknowledgment.'};
  if(d.pending==='stop'&&['starting','recording'].includes(s.state))return {kind:'stopping',title:'Stopping recording…',detail:'Stop sent · waiting for recorder acknowledgment.'};
  if(s.state==='idle'&&s.robot_domain?.selection_required)return {kind:'blocked',title:'Select a robot',detail:'Multiple robots are online. Choose one under Available topics.'};
@@ -393,7 +416,7 @@ function statusPresentation(d){
  if(s.state==='idle'&&s.robot_ready===false)return {kind:'blocked',title:'Robot connection unavailable',detail:'Topics will refresh when the robot reconnects.'};
  if(s.state==='idle'&&!s.can_start)return {kind:'blocked',title:'Storage too low to start',detail:'Free up space on the recorder before starting a new recording.'};
  if(s.state==='idle')return {kind:'ready',title:'Ready to record',detail:'Select one or more topics to begin.'};
- if(s.state==='starting')return {kind:'recording',title:'Preparing to record',detail:s.name||'Waiting for topic data.'};
+ if(s.state==='starting')return {kind:'blocked',title:'Waiting for data…',detail:'No samples confirmed yet. Check publishers if this persists.'};
  if(s.state==='recording')return {kind:'recording',title:'Recording in progress',detail:s.name||'Recording selected topics.'};
  if(s.state==='stopping')return {kind:'stopping',title:'Finishing the recording…',detail:'Saving the remaining messages to the recorder.'};
  return {kind:'offline',title:'Recorder status unavailable',detail:'Check the recorder service on the recorder.'};
@@ -451,7 +474,7 @@ class RecordingTimer{
 }
 const recordingTimer=new RecordingTimer();
 const feedback=new CommandFeedback();
-function updateTimer(){const value=recordingTimer.reading(),state=recordingTimer.sample?.status.state;$('elapsed').textContent=time(state==='starting'&&value.seconds==null?0:value.seconds);$('elapsed-label').textContent=value.final?'Bag duration':state==='starting'?'Preparing recorder':value.estimated?'Recording time (estimated)':'Recording time';$('timer').hidden=!['starting','recording','stopping'].includes(state)&&!value.final&&!value.pending;$('timer').classList.toggle('is-stopping',state==='stopping'||Boolean(value.final)||Boolean(value.pending))}
+function updateTimer(){const value=recordingTimer.reading(),state=recordingTimer.sample?.status.state;$('elapsed').textContent=time(value.seconds);$('elapsed-label').textContent=value.final?'Bag duration':state==='starting'?'Preparing recorder':value.estimated?'Recording time (estimated)':'Recording time';$('timer').hidden=state==='starting'||(!['recording','stopping'].includes(state)&&!value.final&&!value.pending);$('timer').classList.toggle('is-stopping',state==='stopping'||Boolean(value.final)||Boolean(value.pending))}
 function bandwidthRate(value){if(!Number.isFinite(value)||value<0)return '—';if(value>=1024**2)return (value/1024**2).toFixed(1)+' MiB/s';if(value>=1024)return (value/1024).toFixed(1)+' KiB/s';return value.toFixed(0)+' B/s'}
 function renderBandwidth(d){
  const rates=d.bandwidth_rates||{};let total=0,unknown=0;
@@ -525,7 +548,7 @@ function updateControls(d){
  const ready=metadataReady(d)&&d.recording_management;
  $('refresh-recordings').disabled=!ready;
  renderCloud(d);
- document.querySelectorAll('[data-bag-action]').forEach(button=>{const cached=Boolean(d.recording_info?.[button.dataset.name]);button.disabled=button.dataset.bagAction==='upload'?(!ready||!d.cloud?.configured||d.cloud.reachable!=='reachable'||Boolean(d.recordings_upload?.[button.dataset.name]&&!['error','paused','stopped'].includes(d.recordings_upload[button.dataset.name].state))):button.dataset.bagAction==='delete'?(!ready||d.status.state!=='idle'):(!cached&&!ready)});
+ document.querySelectorAll('[data-bag-action]').forEach(button=>{const cached=Boolean(d.recording_info?.[button.dataset.name]);button.disabled=button.dataset.bagAction==='upload'?(!ready||!d.cloud?.configured||d.cloud.reachable!=='reachable'||Boolean(d.recordings_upload?.[button.dataset.name]&&d.recordings_upload[button.dataset.name].copy!=='removed'&&!['error','paused','stopped'].includes(d.recordings_upload[button.dataset.name].state))):button.dataset.bagAction==='delete'?(!ready||d.status.state!=='idle'):(!cached&&!ready)});
 }
 function renderTopics(d){
  if(topicRevision!==d.topics_revision){
@@ -546,23 +569,36 @@ function renderTopics(d){
 }
 function textNode(tag,text,className){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node}
 function renderRecordings(d){
- const key=JSON.stringify([d.recordings,d.recordings_health,d.recordings_upload,d.recording_info,d.metadata_loading,d.metadata_name,d.pending,deletingName]);
+ const key=JSON.stringify([d.recordings,d.recordings_health,d.recordings_upload,d.cloud?.reachable,d.recording_info,d.metadata_loading,d.metadata_name,d.pending,deletingName]);
  if(key!==recordingsKey){
   recordingsKey=key;$('recordings').replaceChildren();
   for(const row of d.recordings||[]){
    const [name,size,started,seconds,messages]=row,info=d.recording_info?.[name];
-   const article=document.createElement('article');article.className='recording';const title=textNode('p',name,'recording-title');const notice=d.recordings_health?.[name];if(notice){const badge=textNode('span',notice.brief,'recording-badge '+notice.state);badge.title=info?.h?.message||notice.brief;title.append(badge)}const uploaded=d.recordings_upload?.[name]?.state==='uploaded';if(uploaded)title.append(textNode('span','Uploaded to cloud','recording-badge upload-badge'));article.append(title);
+   const article=document.createElement('article');article.className='recording';const title=textNode('p',name,'recording-title');const notice=d.recordings_health?.[name];if(notice){const badge=textNode('span',notice.brief,'recording-badge '+notice.state);badge.title=info?.h?.message||notice.brief;title.append(badge)}const uploaded=d.recordings_upload?.[name]?.state==='uploaded';
+   const copy=uploaded&&d.cloud?.reachable==='reachable'?d.recordings_upload[name].copy:'unknown';
+   if(uploaded)title.append(textNode('span',copyLabel(copy),'recording-badge upload-badge '+(copy||'unknown')));
+   article.append(title);
    const meta=document.createElement('div');meta.className='recording-meta';
    for(const value of [started?started.replace('T',' '):'Start time unavailable',bytes(info?.s??size),duration(info?.d??seconds),`${count(info?.m??messages)} messages`])meta.append(textNode('span',value));article.append(meta);
    const actions=document.createElement('div');actions.className='recording-actions';
    const view=textNode('button',openedBags.has(name)&&info?'Hide topics':'View topics','secondary');view.dataset.bagAction='view';view.dataset.name=name;view.setAttribute('aria-expanded',String(openedBags.has(name)&&Boolean(info)));
-   const loading=d.metadata_loading&&d.metadata_name===name;if(loading){view.textContent='Loading topics…';view.classList.add('is-busy')}
+   const loading=d.metadata_loading&&!d.checking_copy&&d.metadata_name===name;if(loading){view.textContent='Loading topics…';view.classList.add('is-busy')}
    view.onclick=()=>{if(openedBags.has(name)&&info){openedBags.delete(name);recordingsKey=null;renderRecordings(lastStatus);updateControls(lastStatus)}else if(lastStatus.recording_info?.[name]){openedBags.add(name);recordingsKey=null;renderRecordings(lastStatus);updateControls(lastStatus)}else{openedBags.add(name);command('recording-info',{name})}};
    const remove=textNode('button',d.pending==='delete'&&deletingName===name?'Deleting…':'Delete','stop');remove.classList.toggle('is-busy',d.pending==='delete'&&deletingName===name);remove.dataset.bagAction='delete';remove.dataset.name=name;
-   remove.onclick=()=>{if(confirm(`Delete "${name}" and all its MCAP files from the recorder? This cannot be undone.`)){deletingName=name;command('delete',{name,revision:lastStatus.recordings_revision,confirm:true})}};
+   remove.onclick=async()=>{
+     const revision=lastStatus.recordings_revision;
+     const confirmed=await confirmLocalDelete(name,async()=>{
+       if(!lastStatus.recordings_upload?.[name])return 'local';
+       const result=await fetch('/api/check-copy',{method:'POST',headers:{'X-LoRa-Control':'__CONTROL_TOKEN__','Content-Type':'application/json'},body:JSON.stringify({name}),signal:AbortSignal.timeout(12000)});
+       return result.ok?(await result.json()).copy:'unknown';
+     });
+     if(confirmed&&lastStatus.recordings_revision===revision&&lastStatus.status.state==='idle'){
+       deletingName=name;command('delete',{name,revision,confirm:true,confirmed_copy:confirmed});
+     }
+   };
    const uploadState=d.recordings_upload?.[name];
-   const upload=textNode('button',d.pending==='upload'&&uploadingName===name?'Queuing…':uploadState?uploadLabel(uploadState):'Upload to cloud','secondary');upload.dataset.bagAction='upload';upload.dataset.name=name;
-   upload.onclick=()=>{uploadingName=name;command('upload',{name,revision:lastStatus.recordings_revision})};
+   const upload=textNode('button',d.pending==='upload'&&uploadingName===name?'Queuing…':copy==='removed'?'Re-upload':uploadState?uploadLabel(uploadState):'Upload to cloud','secondary');upload.dataset.bagAction='upload';upload.dataset.name=name;
+   upload.onclick=()=>{uploadingName=name;command('upload',{name,revision:lastStatus.recordings_revision,reupload:copy==='removed'})};
    actions.append(view,upload,remove);article.append(actions);
    if(openedBags.has(name)&&info){
     const panel=document.createElement('div');panel.className='bag-topic-panel';panel.append(textNode('h3','Recorded topics'));const health=info.h||d.recordings_health?.[name];if(health){const note=textNode('p',health.message||health.brief,'health '+health.state);note.setAttribute('role','status');panel.append(note)}
@@ -574,10 +610,37 @@ function renderRecordings(d){
   }
   if(d.recordings_loaded&&!(d.recordings||[]).length)$('recordings').append(textNode('p','No recordings on the recorder.','muted'));
  }
- $('recordings-progress').textContent=d.metadata_loading?`${d.metadata_name?'Loading topic details':'Loading recordings'} over LoRa · ${d.metadata_progress||0}%`:d.recordings_error||(!d.recording_management?'Recording management needs an updated recorder LoRa agent.':d.recordings_loaded?`${d.recordings_total} ${d.recordings_total===1?'recording':'recordings'} on the recorder`:'Refresh to load recordings over LoRa.');
+ $('recordings-progress').textContent=d.checking_copy?'Checking cloud copy…':d.metadata_loading?`${d.metadata_name?'Loading topic details':'Loading recordings'} over LoRa · ${d.metadata_progress||0}%`:d.recordings_error||(!d.recording_management?'Recording management needs an updated recorder LoRa agent.':d.recordings_loaded?`${d.recordings_total} ${d.recordings_total===1?'recording':'recordings'} on the recorder`:'Refresh to load recordings over LoRa.');
  $('refresh-recordings').textContent=d.metadata_loading&&!d.metadata_name?'Refreshing…':feedback.recentJob('recordings')?'List updated ✓':'Refresh recordings';$('refresh-recordings').classList.toggle('is-success',!d.metadata_loading&&feedback.recentJob('recordings'));$('refresh-recordings').classList.toggle('is-busy',Boolean(d.metadata_loading&&!d.metadata_name));
 }
-function uploadLabel(upload){return ({queued:'Queued',compressing:'Compressing',uploading:'Uploading',verifying:'Verifying',paused:'Resume upload',stopped:'Resume upload',uploaded:'Uploaded ✓',error:'Upload failed · retry'})[upload?.state]||'Upload to cloud'}
+function copyLabel(copy) {
+  return ({available:'In cloud',trash:'In cloud trash',removed:'Removed from cloud'})[copy] || 'Previously uploaded';
+}
+async function confirmLocalDelete(name, check) {
+  const get = id => document.getElementById(id);
+  const dialog = get('copy-dialog'), note = get('copy-note'), button = get('copy-confirm');
+  if (dialog.open) return null;
+  dialog.returnValue = '';
+  button.disabled = true;
+  button.textContent = 'Delete';
+  get('copy-name').textContent = name;
+  note.textContent = 'Checking cloud copy…';
+  const closed = new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue), {once:true}));
+  dialog.showModal();
+  const copy = await Promise.race([closed.then(() => null), check().catch(() => 'unknown')]);
+  if (!dialog.open || copy === null) return null;
+  note.textContent = ({
+    available:'Cloud copy verified. Only the local recording and its log will be deleted.',
+    trash:'The cloud copy is in Trash. Restore it first to keep a backup. Local deletion cannot be undone.',
+    removed:'The cloud copy was permanently deleted. This may be the only remaining copy.',
+    local:'No upload on record. This may be the only remaining copy.'
+  })[copy] || 'Could not verify the cloud copy. This may be the only remaining copy.';
+  button.textContent = copy === 'available' ? 'Delete locally' : 'Delete anyway';
+  button.disabled = false;
+  if (await closed !== 'delete') return null;
+  return copy === 'available' ? 'available' : 'risk';
+}
+function uploadLabel(upload){return ({queued:'Queued',compressing:'Compressing',uploading:'Uploading',verifying:'Verifying',paused:'Resume upload',stopped:'Resume upload',uploaded:'Previously uploaded',error:'Upload failed · retry'})[upload?.state]||'Upload to cloud'}
 function renderCloud(d){
  const cloud=d.cloud;
  const ready=metadataReady(d)&&cloud?.configured&&cloud.reachable==='reachable';
@@ -620,12 +683,14 @@ function render(d){
  $('storage-meter').hidden=!available;if(available){$('storage-meter').value=Math.max(0,Math.min(100,100*s.free_bytes/s.total_bytes));$('storage-meter').setAttribute('aria-valuetext',`${bytes(s.free_bytes)} free of ${bytes(s.total_bytes)}`)}
  $('storage-notice').hidden=!(available&&(critical||s.storage_warning));$('storage-notice').textContent=critical?'Storage too low to record':'Recorder storage is low';
  const active=Number.isFinite(s.bag_bytes);$('bag-size-card').classList.toggle('is-active',active);
- $('topics').textContent=active?`${s.segment_count==null?'':`${s.segment_count} MCAP ${s.segment_count===1?'file':'files'} · `}${s.topic_count??'—'} topic${s.topic_count===1?'':'s'}${s.state==='stopping'?' · Finalizing…':''}`:'No active recording';
+ const topicCount=`${s.topic_count??'—'} topic${s.topic_count===1?'':'s'}`;
+ $('topics').textContent=active?`${s.segment_count==null?'':`${s.segment_count} MCAP ${s.segment_count===1?'file':'files'} · `}${topicCount}${s.state==='stopping'?' · Finalizing…':''}`:
+   s.state==='monitoring'?`${topicCount} monitored`:'No active recording';
  $('cpu-temp').textContent=`CPU ${s.temperature_c==null?'—':s.temperature_c.toFixed(1)+' °C'}`;
  renderTopics(d);renderRecordings(d);updateControls(d);renderCloud(d);
  const notice=feedback.reading(d);$('notice').textContent=notice.kind==='info'&&notice.text==='Ready for a command'?'':notice.text;$('notice').className=notice.kind==='error'?'error':notice.kind==='warning'?'warning':'';$('dismiss-notice').hidden=!notice.dismissible;
  const recent=d.last_command&&performance.now()-feedback.commandAt<1600&&d.last_command.result==='accepted'&&feedback.commandKey!==feedback.dismissed;
- for(const action of ['start','stop']){const button=$(action),busy=d.pending===action||localAction===action,success=recent&&d.last_command.action===action;button.classList.toggle('is-busy',busy);button.classList.toggle('is-success',Boolean(success&&!busy));button.textContent=busy?(action==='start'?'Starting…':'Stopping…'):success?(action==='start'?'Started ✓':'Stop accepted ✓'):(action==='start'?'Begin recording':'Stop recording')}
+ for(const action of ['start','stop']){const button=$(action),busy=d.pending===action||localAction===action,success=action==='stop'&&recent&&d.last_command.action===action;button.classList.toggle('is-busy',busy);button.classList.toggle('is-success',Boolean(success&&!busy));button.textContent=busy?(action==='start'?'Starting…':'Stopping…'):success?'Stop accepted ✓':(action==='start'?'Begin recording':'Stop recording')}
  const warnings=[];if(s.storage_warning&&!available)warnings.push('Recorder storage is low');if(s.last_recording_error)warnings.push('Previous recording reported an error; inspect it on the recorder');else if(s.last_recording_warning)warnings.push('Previous recording reported a warning; inspect it on the recorder');$('warning').hidden=!warnings.length;$('warning').textContent=warnings.join(' · ');
 }
 let initialTopicRefresh=false;

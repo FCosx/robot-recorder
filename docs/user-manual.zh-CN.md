@@ -1,8 +1,10 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.17.0
+[English](user-manual.md) | **简体中文** · v0.18.0
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
+
+[普通录制](#普通录制) · [事件录制](#event-recorder) · [Trigger 接入](trigger-integration.zh-CN.md) · [云端](#云端录制库)
 
 ## 首次使用
 
@@ -25,7 +27,7 @@ curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
 bash /tmp/install_robot_bridge.sh
 ```
 
-如有提示，输入机器人的 sudo 密码。等待 **Setup complete**，如有 **FAIL** 请先看文末排查。安装器检测 ROS 版本和域（未检测到域时默认 0），安装预编译桥接程序并注册机器人。服务开机自启，安装后可关闭终端，无需加载工作空间或每次重装。
+如有提示，输入机器人的 sudo 密码。等待 **Setup complete**，如有 **FAIL** 请先看文末排查。安装器检测 ROS 版本和域（未检测到域时默认 0），安装预编译桥接程序并注册机器人。服务开机自启，安装后可关闭终端，日常使用无需重装。桥接会一并安装可选的 Trigger 适配器和 YAML 示例。
 
 ### 4. 安装完成后打开网页
 
@@ -35,19 +37,31 @@ bash /tmp/install_robot_bridge.sh
 
 只用浏览器的电脑无需安装桥接程序。保持机器人到树莓派的有线连接，本地录制无需互联网。
 
-## 日常录制
+## 普通录制
 
 1. 仅一台已注册机器人在线时自动连接。多台在线且页面提示选择时，在 **Available topics** 下的 **Robot** 选一台。两个界面共用同一来源，切换前须完成录制。
 2. 核对 **Robot ROS domain**。如有需要，空闲时填入发布程序所在的域并点 **Apply domain**。每台机器人分别保存，树莓派接收域固定为 1。
 3. 点 **Refresh topics** 更新带宽估计，勾选话题。可在 **Split MCAP files** 设置分段大小或时间，两项都留空则录成一个文件。
-4. 显示 **Ready to record** 后点 **Begin recording**。结束时点 **Stop recording**，等待文件保存完成。
+4. 在 **Normal recording** 下点 **Begin recording**。若提示话题缺失，请先核对发布程序。收到首帧后计时才开始，确认所有选中话题都已收到数据。结束时点 **Stop recording**，等待文件保存完成。
 5. 在 **Recordings** 中点 **View topics** 查看数量和频率，或点 **Download** 将 TAR 下载到浏览器所在设备。**Delete** 会永久删除本地副本。
 
 **机器人断连时**，树莓派检测到失联后会禁止新录制，重连后自动更新话题列表。正在录制的任务锁定原机器人，仍可停止。断连期间未收到的数据无法补录，使用录制包前请查看警告。
 
+## Event Recorder
+
+在 **SNAP Local** 操作。普通录制和事件监测一次只能使用一种。手动试录无需 Trigger 配置。
+
+1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认缓存触发前 5 秒、录制后 10 秒。可选前 2、3、5 秒和后 5、10、15、20 秒。
+2. 点 **Start monitoring**。树莓派在 RAM 中循环保留近期数据。等 **Ready for a trigger** 再复现问题。遇到 **Waiting for data** 时先检查话题是否在发布。
+3. 手动试录点一次 **Trigger now**。自动触发需先完成[机器人 Trigger 接入](trigger-integration.zh-CN.md)。`~/.config/snap/trigger.yaml` 放在机器人上，机器人程序检测到新事件时调用 `send()`。只复制配置不会触发。
+4. 等待 **Saving event** 完成，在 **Recordings → View topics** 核对触发时刻、原因、消息数和完整性警告。下载时保留 `event.yaml`。上传后在云端 **Preview** 点击时间轴上的 Trigger 标记跳转。
+5. 保存后会自动继续监测。结束时点 **Stop monitoring**，等当前事件保存完再关机。关闭网页不会停止监测，未触发就停止不会生成包。
+
+**Merge overlapping triggers** 默认开启。以默认时长为例，首次触发后第 8 秒再触发，同一个包将录到约第 18 秒，并保留两个标记。关闭后，录制中的新触发会被拒绝。收尾和 3 秒冷却期间不排队。窗口按树莓派收到触发的时刻计算，前后各预留约 100 毫秒。
+
 ## 安全关机
 
-结束录制和传输后，在能访问树莓派的电脑上执行
+结束录制、停止事件监测和传输后，在能访问树莓派的电脑上执行
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
@@ -63,7 +77,7 @@ ssh -tt recorder@192.168.1.182 'sudo poweroff'
 
 - 在 **Recordings** 查看 **Cloud connected** 和当前线路。树莓派优先用路由器，路由器无互联网时可改用已连接的 Wi-Fi，机器人仍走有线网络。
 - 默认 **Manual upload**。在已完成的录制上点 **Upload to cloud**。确认开启 **Automatic upload** 后，空闲时也会上传以前的待传包。**Stop uploads** 停止任务并回到手动模式，**Resume upload** 可继续。
-- 树莓派上传前无损压缩，录制优先。确认 **Uploaded to cloud** 后再决定是否删除本地副本。
+- 树莓派无损压缩，录制优先。删除本地包前，先确认 **In cloud**。**Previously uploaded** 仅代表曾上传。**In cloud trash** 请先从回收站恢复。**Removed from cloud** 可手动点 **Re-upload**。
 - 使用维护者私下提供的账号登录 [SNAP 云端](https://154.8.234.96/)。按日期或标签筛选，点 **Preview** 预览单个话题或同步回放最多四个话题。拖动时间轴查看事件，录制菜单可编辑标签。如有 **Quick Summary**，可按需生成摘要草稿，请结合回放核实。
 - **Download bag** 将 TAR 下载至浏览器所在设备。解压后把 `metadata.yaml` 和它引用的全部 `.mcap` 放在一起。使用公用设备后请退出账号。
 
@@ -99,7 +113,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.17.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```
@@ -197,7 +211,7 @@ timeout 10 env -u ROS_LOCALHOST_ONLY \
 <details>
 <summary>云端预览、存储与账号帮助</summary>
 
-- **找不到上传**：确认 **Uploaded to cloud** 后刷新云端；未完成的上传不算完整录制。无线电正常不等于云端可达。压缩需 Pi 临时空间，恢复上传可能重复准备／校验。
+- **找不到上传**：确认 **In cloud** 后刷新云端；未完成的上传不算完整录制。无线电正常不等于云端可达。压缩需 Pi 临时空间，恢复上传可能重复准备／校验。
 - **预览**：Fast 最大 480×270，HD 最大 1280×720，保持比例、不放大小图；均为抽样副本，原文件／下载不变。首次准备可能等待／缓冲。**Stop loading** 取消准备，**Retry preview** 重试。深度图按距离着色，黑色为无返回；PointCloud2 支持 3D 旋转／缩放／**Reset view**／**Fit**，不支持时回退 XY。专用 2D LaserScan 显示仍待开发。
 - **云端空间**：本地 Delete 仅删 Pi 副本。管理员可将云端录制移入 **Trash**、**Restore** 恢复，或确认 **Delete permanently** 后释放空间；回收站仍占空间。自动删除关闭，尚无独立 bag 备份承诺。
 - **账号**：维护者在 **Users → Create account** 创建用户，临时密码私下交付，用户首次登录改密。管理员可重置／删除其他账号，录制保留；唯一管理员使用 **Change password**，不能删除／随机重置。普通用户只需云端网页账号，无需服务器或云服务商控制台账号。

@@ -1,6 +1,6 @@
 # SNAP · LoRa 远程控制
 
-[English](lora-remote.md) | **简体中文** · v0.17.0
+[English](lora-remote.md) | **简体中文** · v0.18.0
 
 先按[录制器手册](user-manual.zh-CN.md)完成机器人安装。无线电只传命令与状态，传感器数据走以太网，录制包保存在树莓派。操作电脑需要 Linux、Python 3、OpenSSL 和配套 USB 无线电，无需 ROS 或树莓派 IP 地址。
 
@@ -10,7 +10,7 @@
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.17.0/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.18.0/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -23,15 +23,19 @@ python3 recorder-lora-remote.pyz install
 2. 在操作电脑的 [127.0.0.1:8081](http://127.0.0.1:8081/) 等待 **Radio connected**。网页只供本机访问。同一无线电只运行一个控制器。
 3. 仅一台机器人在线时自动连接。若提示选择，在 **Available topics** 下的 **Robot** 选一台。核对 **Robot ROS domain**，点 **Refresh topics** 并勾选话题。按需设置 **Split MCAP files**。
 4. 点 **Begin recording** 后等待树莓派确认。结束时点 **Stop recording**，等待文件保存完成。若未收到回复，先查看下一次状态再重试。
-5. **Refresh recordings** 列出录制包，**View topics** 查看数量和警告，**Delete** 删除树莓派副本。下载请使用树莓派本地网页或[云端录制库](user-manual.zh-CN.md#云端录制库)。
+5. **Refresh recordings** 列出录制包，**View topics** 查看数量和警告，删除树莓派副本前请确认 **In cloud**。下载请使用树莓派本地网页或[云端录制库](user-manual.zh-CN.md#云端录制库)。
 
-本地与无线电页面共用一个机器人选择。检测到机器人失联后无法开始新录制。已有录制保持原来源，无线电正常时仍可停止。重连后自动更新话题列表，无法补录断连期间未收到的数据。
+本地与无线电页面共用一个机器人选择。检测到机器人失联后无法开始新录制。普通录制保持原来源，无线电正常时仍可停止。重连后自动更新话题列表，无法补录断连期间未收到的数据。
 
 关闭浏览器不会停止后台控制器。要退出控制器，执行
 
 ```bash
 python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 ```
+
+## 事件监测
+
+请在 [SNAP Local](user-manual.zh-CN.md#event-recorder) 启动和停止事件监测。LoRa 显示 **Event monitoring**，触发录制时显示 **Recording event**，保存后恢复监测。监测期间普通录制按钮不可用。请在本地网页确认已就绪和保存结果。
 
 ## 常见问题
 

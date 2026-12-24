@@ -22,7 +22,12 @@ else:
     import bridge_packages as packages
     import robot_environment
 
+TRIGGER_ASSETS = {
+    'snap_trigger.py': 'tools/snap_trigger.py',
+    'trigger.example.yaml': 'tools/trigger.example.yaml',
+}
 ASSETS = {
+    **TRIGGER_ASSETS,
     'build_zenoh_bridge.sh': 'tools/build_zenoh_bridge.sh',
     'start_zenoh_bridge.sh': 'tools/start_zenoh_bridge.sh',
     'robot_bandwidth.py': 'tools/robot_bandwidth.py',
@@ -77,6 +82,10 @@ def read_status(pi_url, opener):
 
 def download(pi_url, name, destination, limit=1024 * 1024):
     source = os.environ.get('ROBOT_RECORDER_SETUP_SOURCE_URL')
+    # Prepared Pis do not expose the optional trigger kit on /setup/.
+    # Direct Python installs use the same pinned files as the shell bootstrap.
+    if not source and name in TRIGGER_ASSETS:
+        source = 'https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0'
     if source and name in ASSETS:
         request = Request(source.rstrip('/') + '/' + ASSETS[name])
         opener = build_opener()
@@ -136,7 +145,7 @@ def startup_text(root, plan):
 
 
 def install_dependencies(distro, from_source):
-    required = ['curl', 'util-linux', f'ros-{distro}-rmw-cyclonedds-cpp',
+    required = ['curl', 'util-linux', 'python3-yaml', f'ros-{distro}-std-msgs', f'ros-{distro}-rmw-cyclonedds-cpp',
                 f'ros-{distro}-rclpy', f'ros-{distro}-rosidl-runtime-py']
     if from_source:
         required += ['build-essential', 'cmake', 'libclang-dev', 'pkg-config',
@@ -356,6 +365,8 @@ def main(argv=None):
                 return 2
         print('Setup complete. ' + ('Manual test installation prepared.' if args.no_service else
               'The bridge starts automatically; no open terminal is required.'), flush=True)
+        print('Optional Event Recorder adapter and trigger.example.yaml installed in ' +
+              str(root / 'tools') + '. Your trigger.yaml is unchanged.', flush=True)
         if backup.exists():
             print('Previous files preserved at ' + str(backup), flush=True)
     return 0

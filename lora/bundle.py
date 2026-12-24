@@ -21,10 +21,18 @@ def build_bundle(root, config_path, destination, encrypted_pairing=None):
                  "lora/licenses/pyserial-LICENSE.txt", "tools/desktop_shortcuts.py", "hardware_status.py"):
         files[name] = (root / name).read_bytes()
     for name in ('lora-remote.md','lora-remote.en.md','lora-remote.zh-CN.md',
-                 'user-manual.md','user-manual.en.md','user-manual.zh-CN.md'):
+                 'user-manual.md','user-manual.en.md','user-manual.zh-CN.md',
+                 'trigger-integration.md','trigger-integration.zh-CN.md'):
         path=root/'docs'/name
+        # Dev trees have Chinese aliases at *.md. Public and offline docs are English first.
+        if name.startswith(('lora-remote.', 'user-manual.')) and '.zh-CN.' not in name:
+            stem = name.split('.')[0]
+            path = root / 'docs' / (stem + '.en.md')
+            if not path.is_file():
+                path = root / 'docs' / (stem + '.md')
         if path.is_file():
-            text=path.read_text()
+            text = path.read_text().replace(
+                '](../tools/', '](https://github.com/FCosx/robot-recorder/blob/v0.18.0/tools/')
             text='\n'.join(line.partition('本地维护副本：')[0] + '树莓派登录密码由维护者提供。等待关机完成后再移除电源。'
                            if '本地维护副本：' in line else line for line in text.split('\n'))
             if '当前密码为' in text:

@@ -139,6 +139,45 @@ class RadioCloudTests(unittest.TestCase):
         self.api.value['cloud'].update(state='queued', queued=3)
         self.assertEqual(self.agent.handle(Request(Op.STATUS, 21)).as_dict()['cloud']['queued'], 1)
 
+    def test_radio_checks_exact_copy_and_carries_delete_or_reupload_intent(self):
+        import threading
+        name = 'recording-test'
+        self.api.copies = lambda names: {name:'trash'}
+        def transfer(number):
+            active = self.remote.data_transfer
+            request = Request(active['op'], number, data=active['transfer'].request()+active['selector'])
+            self.assertLessEqual(len(request.encode(KEY)), MAX_FRAME)
+            reply = self.agent.handle(request)
+            self.remote.accept_metadata(reply)
+        self.remote.refresh_recordings(0)
+        for i in range(10,60):
+            transfer(i)
+            if self.remote.data_transfer is None:break
+        self.assertEqual(self.remote.status()['recordings_upload'][name]['copy'],'trash')
+        self.api.copies = lambda names: {name:'removed'}
+        answers = []
+        thread = threading.Thread(target=lambda:answers.append(self.remote.check_copy(name)))
+        thread.start()
+        for _ in range(100):
+            if self.remote.data_transfer:break
+            time.sleep(.005)
+        for i in range(60,100):
+            transfer(i)
+            if self.remote.data_transfer is None:break
+        thread.join(1)
+        self.assertEqual(answers,['removed'])
+        self.assertEqual(self.remote.status()['recordings_upload'][name]['copy'],'removed')
+        rev = self.remote.recordings_revision
+        self.api.upload = lambda name, reupload: self.api.calls.append((name,reupload))
+        self.api.delete = lambda name, confirmed: self.api.calls.append((name,confirmed))
+        for i, (op, flag, expected) in enumerate(((Op.UPLOAD,b'R',True),(Op.DELETE,b'!','risk'),(Op.DELETE,b'A','available')),100):
+            request = Request(op,i,tick=1000,boot=self.agent.boot,data=rev+recording_token(name)+flag)
+            self.assertLessEqual(len(request.encode(KEY)),MAX_FRAME)
+            self.assertEqual(self.agent.handle(request).result, Result.ACCEPTED)
+            self.assertEqual(self.api.calls[-1],(name,expected))
+        invalid = Request(Op.DELETE,105,tick=1000,boot=self.agent.boot,data=rev+recording_token(name)+b'R')
+        self.assertEqual(self.agent.handle(invalid).result,Result.INVALID_RECORDING)
+
     def test_stopped_upload_recordings_list_can_still_be_opened(self):
         self.api.rows[0]['upload'] = {'state':'stopped', 'progress':0}
         self.remote.refresh_recordings(0)

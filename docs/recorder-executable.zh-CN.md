@@ -2,14 +2,16 @@
 
 [English](recorder-executable.md) | **简体中文**
 
-普通用户请按[使用手册](user-manual.zh-CN.md)操作。[v0.17.0 ARM64 归档](https://github.com/FCosx/robot-recorder/releases/tag/v0.17.0)是已配置树莓派 5 的维护组件，运行环境为 Ubuntu 24.04.5、Python 3.12.3 和 ROS 2 Jazzy。空白设备还需配置系统服务、依赖、存储和外部资源。
+普通用户请按[使用手册](user-manual.zh-CN.md)操作。[v0.18.0 ARM64 归档](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.0)是已配置树莓派 5 的维护组件，运行环境为 Ubuntu 24.04.5、Python 3.12.3 和 ROS 2 Jazzy。空白设备还需配置系统服务、依赖、存储和外部资源。
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建 | `20261221.reconnect1-6d57d6fba140` |
-| ELF 大小 | 2,384,088 字节 |
-| SHA-256 | `8d425a9112cb03f05da8842d8a7d6e1fbe6c46305bb1867123ef31a1c2b3ffd0` |
+| 构建 | `20261224.snap1-5db3d33139e5` |
+| ELF 大小 | 2,995,968 字节 |
+| SHA-256 | `43588597fb7720cab33f7d977b528e8ac0382a0701f15cbb4c7cf59556d5b810` |
 | 入口 | `/opt/robot-recorder/current/robot-recorder` |
+
+将 `snap-normal-recorder` 和 `snap-event-engine` 作为可执行文件，与 `robot-recorder` 放在同一版本目录。配套部署 `index.html` 到树莓派录制器网页目录，保留匹配的来源选择与校时服务。回退时同时回退两个助手和页面。
 
 1. 空闲时停止传输，保留当前安装、设备身份、配置、配对计数器和存储挂载，核对发布校验值。回滚时保留最新计数器。
 2. 按维护流程配套部署可执行文件、网页、辅助程序和资源。来源选择服务控制 TCP 7447 的机器人接入，`robot-recorder.service` 与 `robot-recorder-bridge.service` 都需要 `snap-source-gate.conf` 配置。先部署配套来源服务再启用选择功能。归档提供服务模板，实际设备另行配置外部资源与私有信息。

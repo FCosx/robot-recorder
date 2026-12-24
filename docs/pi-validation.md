@@ -4,6 +4,12 @@
 
 Primary recorder: Raspberry Pi 5 Model B Rev 1.1 / 8 GB, Ubuntu 24.04.5 / ROS 2 Jazzy, active cooler, native ARM64 recorder, Kingston A400 480 GB ext4 SSD over USB 3/UAS and 1-Gbit Ethernet. Lenovo is the robot/source; an operator laptop only opens the UIs and performs maintenance. The Pi receives on domain **1**; the robot source domain is independently selected and saved. Standard ROS messages are supported.
 
+## v0.18.0 · 24 December 2026
+
+- A Lenovo NUC sent four simulated arm topics at 20 Hz through Zenoh. The 7.249 s normal recording held 146 messages per topic, 584 total, with consecutive sequences between the first and last samples of each stream.
+- Event capture retained all 1,200 source messages expected from 5 s before to 10 s after the trigger, 1,220 including margins. MCAP readback, trigger ID, event ID and the saved receipt agreed.
+- The physical LoRa client showed monitoring, capture, resumed monitoring and idle. No new SSD I/O errors or undervoltage occurred. This short regression used simulated telemetry. It did not reproduce a physical arm fault.
+
 ## v0.17.0 · 21 December 2026
 
 - One online registered robot connects automatically. When several are present, the operator selects one in the local or LoRa UI. Selection stays locked through recording and finalization.
