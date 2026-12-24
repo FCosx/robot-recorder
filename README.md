@@ -39,8 +39,10 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [robot trigger integration](docs/trigger-integration.md). Use **Trigger now** to try it without code.
 4. Optional extras include [LoRa remote control](docs/lora-remote.md) without an IP connection to the Pi and [cloud upload and playback](docs/user-manual.md#cloud-library).
 
-## Upgrading to v0.18.0
+## Upgrading to v0.18.1
 
-Have the maintainer update the prepared Pi first. While idle, rerun step 3 of the manual once on each older robot. Update a separate LoRa laptop with the [matching installer](https://github.com/FCosx/robot-recorder/releases/download/v0.18.0/recorder-lora-remote.pyz). Keep its pairing and counter files.
+For the 10 s option, update the [prepared Pi](docs/recorder-executable.md) and refresh SNAP Local. Select **Event Recorder → Before trigger (RAM) → 10 s**. The default remains 5 s. Existing v0.18.0 bridges, LoRa clients and trigger mappings can stay in place.
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+For versions before v0.18.0, rerun step 3 while idle and update any LoRa laptop with the [matching installer](https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/recorder-lora-remote.pyz). Keep its pairing and counter files.
+
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.1) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

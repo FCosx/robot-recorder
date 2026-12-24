@@ -1,6 +1,6 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.18.0
+[English](user-manual.md) | **简体中文** · v0.18.1
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
@@ -18,11 +18,11 @@
 
 ### 3. 每台机器人安装一次桥接程序
 
-使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。升级旧版时，空闲状态下重新执行一次本步骤。
+使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。若桥接早于 v0.18.0，请在空闲时重新执行本步骤。
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/main/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
@@ -51,7 +51,7 @@ bash /tmp/install_robot_bridge.sh
 
 在 **SNAP Local** 操作。普通录制和事件监测一次只能使用一种。手动试录无需 Trigger 配置。
 
-1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认保留触发前 5 秒、后 10 秒。**Before trigger (RAM)** 可选 2、3、5 秒，更新后的树莓派还可选 10 秒，需更多可用内存。**After trigger** 可选 5、10、15、20 秒。
+1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认保留触发前 5 秒、后 10 秒。**Before trigger (RAM)** 可选 2、3、5 或 10 秒。选择 10 秒需要更多可用内存。**After trigger** 可选 5、10、15、20 秒。
 2. 点 **Start monitoring**。树莓派在 RAM 中循环保留近期数据。等 **Ready for a trigger** 再复现问题。遇到 **Waiting for data** 时先检查话题是否在发布。
 3. 手动试录点一次 **Trigger now**。自动触发需先完成[机器人 Trigger 接入](trigger-integration.zh-CN.md)。`~/.config/snap/trigger.yaml` 放在机器人上，机器人程序检测到新事件时调用 `send()`。只复制配置不会触发。
 4. 等待 **Saving event** 完成，在 **Recordings → View topics** 核对触发时刻、原因、消息数和完整性警告。下载时保留 `event.yaml`。上传后在云端 **Preview** 点击时间轴上的 Trigger 标记跳转。
@@ -113,7 +113,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

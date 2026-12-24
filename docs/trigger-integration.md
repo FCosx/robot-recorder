@@ -1,6 +1,6 @@
 # SNAP · Connect a robot trigger
 
-**English** | [简体中文](trigger-integration.zh-CN.md) · v0.18.0
+**English** | [简体中文](trigger-integration.zh-CN.md) · v0.18.1
 
 **For operators** — To try Event Recorder without code, use **Trigger now** in SNAP Local. See the [recording steps](user-manual.md#event-recorder).
 
@@ -8,7 +8,7 @@
 
 ## 1. Configure the robot
 
-Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle to upgrade. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
+Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle for bridges older than v0.18.0. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
 
 ```bash
 cd ~/robot-recorder/tools

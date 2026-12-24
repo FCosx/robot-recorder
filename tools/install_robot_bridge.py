@@ -85,7 +85,7 @@ def download(pi_url, name, destination, limit=1024 * 1024):
     # Prepared Pis do not expose the optional trigger kit on /setup/.
     # Direct Python installs use the same pinned files as the shell bootstrap.
     if not source and name in TRIGGER_ASSETS:
-        source = 'https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0'
+        source = 'https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1'
     if source and name in ASSETS:
         request = Request(source.rstrip('/') + '/' + ASSETS[name])
         opener = build_opener()

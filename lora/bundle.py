@@ -32,7 +32,7 @@ def build_bundle(root, config_path, destination, encrypted_pairing=None):
                 path = root / 'docs' / (stem + '.md')
         if path.is_file():
             text = path.read_text().replace(
-                '](../tools/', '](https://github.com/FCosx/robot-recorder/blob/v0.18.0/tools/')
+                '](../tools/', '](https://github.com/FCosx/robot-recorder/blob/v0.18.1/tools/')
             text='\n'.join(line.partition('本地维护副本：')[0] + '树莓派登录密码由维护者提供。等待关机完成后再移除电源。'
                            if '本地维护副本：' in line else line for line in text.split('\n'))
             if '当前密码为' in text:

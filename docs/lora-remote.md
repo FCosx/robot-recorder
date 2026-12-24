@@ -1,6 +1,6 @@
 # SNAP · LoRa remote
 
-**English** | [简体中文](lora-remote.zh-CN.md) · v0.18.0
+**English** | [简体中文](lora-remote.zh-CN.md) · v0.18.1
 
 Complete the [robot setup](user-manual.md) first. The radio carries commands and status. Sensor data travels over Ethernet and recordings stay on the Pi. The operator laptop needs Linux, Python 3, OpenSSL and a paired USB radio. No ROS installation or Pi IP address is required.
 
@@ -10,7 +10,7 @@ If updating, stop the existing controller first with `python3 -B ~/robot-recorde
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.18.0/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```

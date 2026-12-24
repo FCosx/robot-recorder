@@ -4,11 +4,11 @@
 
 Primary recorder: Raspberry Pi 5 Model B Rev 1.1 / 8 GB, Ubuntu 24.04.5 / ROS 2 Jazzy, active cooler, native ARM64 recorder, Kingston A400 480 GB ext4 SSD over USB 3/UAS and 1-Gbit Ethernet. Lenovo is the robot/source; an operator laptop only opens the UIs and performs maintenance. The Pi receives on domain **1**; the robot source domain is independently selected and saved. Standard ROS messages are supported.
 
-## 10-second pre-trigger test · 24 December 2026
+## v0.18.1 · 10-second pre-trigger test · 24 December 2026
 
 A stationary, disabled six-axis arm supplied real joint positions, velocities, command feedback and controller status at 20 Hz. The robot computer sent a software trigger through Zenoh. The updated Pi recorded 200 messages per topic before the trigger and 200 after it, covering both 10-second intervals. MCAP readback confirmed all 1,600 messages in the requested window and 16 more in the receive margins. The 404 controller sample IDs were consecutive, and their timestamps matched all three joint streams. The trigger received a final `saved` receipt.
 
-This test used the updated Pi recorder. The original v0.18.0 Pi package offers up to 5 seconds before a trigger.
+This test used the Pi build in v0.18.1. The original v0.18.0 Pi package offers up to 5 seconds before a trigger.
 
 ## v0.18.0 · 24 December 2026
 

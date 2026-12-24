@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download this bootstrap from GitHub, before attempting to reach the Pi.
 set -euo pipefail
-source_url=${ROBOT_RECORDER_SETUP_SOURCE_URL:-https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.0}
+source_url=${ROBOT_RECORDER_SETUP_SOURCE_URL:-https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1}
 pi_url=http://192.168.1.182:8080
 arguments=()
 network_arguments=()

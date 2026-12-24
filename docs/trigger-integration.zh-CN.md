@@ -1,6 +1,6 @@
 # SNAP · 机器人 Trigger 接入指南
 
-[English](trigger-integration.md) | **简体中文** · v0.18.0
+[English](trigger-integration.md) | **简体中文** · v0.18.1
 
 **现场操作人员**　只想试录时，按[事件录制步骤](user-manual.zh-CN.md#event-recorder)在 SNAP Local 点击 **Trigger now**，无需写代码或配置 YAML。
 
@@ -8,7 +8,7 @@
 
 ## 1. 在机器人上配置
 
-按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，旧版在空闲时重新执行一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
+按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，早于 v0.18.0 的桥接请在空闲时重新安装一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
 
 ```bash
 cd ~/robot-recorder/tools
