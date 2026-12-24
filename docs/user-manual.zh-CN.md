@@ -51,7 +51,7 @@ bash /tmp/install_robot_bridge.sh
 
 在 **SNAP Local** 操作。普通录制和事件监测一次只能使用一种。手动试录无需 Trigger 配置。
 
-1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认缓存触发前 5 秒、录制后 10 秒。可选前 2、3、5 秒和后 5、10、15、20 秒。
+1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认保留触发前 5 秒、后 10 秒。**Before trigger (RAM)** 可选 2、3、5 秒，更新后的树莓派还可选 10 秒，需更多可用内存。**After trigger** 可选 5、10、15、20 秒。
 2. 点 **Start monitoring**。树莓派在 RAM 中循环保留近期数据。等 **Ready for a trigger** 再复现问题。遇到 **Waiting for data** 时先检查话题是否在发布。
 3. 手动试录点一次 **Trigger now**。自动触发需先完成[机器人 Trigger 接入](trigger-integration.zh-CN.md)。`~/.config/snap/trigger.yaml` 放在机器人上，机器人程序检测到新事件时调用 `send()`。只复制配置不会触发。
 4. 等待 **Saving event** 完成，在 **Recordings → View topics** 核对触发时刻、原因、消息数和完整性警告。下载时保留 `event.yaml`。上传后在云端 **Preview** 点击时间轴上的 Trigger 标记跳转。

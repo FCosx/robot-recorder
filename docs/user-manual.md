@@ -51,7 +51,7 @@ Only the robot needs a bridge. Keep its wired link to the Pi connected. Local re
 
 Use **SNAP Local**. Stop ordinary recording before monitoring, and stop monitoring before switching back. A manual test needs no trigger configuration.
 
-1. Select the robot and the data topics you want to keep. Choose **Event Recorder**. Leave the trigger topic unselected. The defaults are 5 s before and 10 s after. Choose 2, 3 or 5 s before and 5, 10, 15 or 20 s after.
+1. Select the robot and the data topics you want to keep. Choose **Event Recorder**. Leave the trigger topic unselected. The defaults are 5 s before and 10 s after. **Before trigger (RAM)** offers 2, 3 or 5 s. Updated Pi recorders also offer 10 s, which needs more free memory. **After trigger** offers 5, 10, 15 or 20 s.
 2. Choose **Start monitoring**. The Pi keeps a rolling history in RAM. Wait for **Ready for a trigger** before reproducing the issue. If you see **Waiting for data**, check the publishers.
 3. Choose **Trigger now** once for a manual test. For automatic triggers, [connect the robot callback](trigger-integration.md). The file `~/.config/snap/trigger.yaml` belongs on the robot. Its program must call `send()` when an event occurs. Copying the file alone cannot trigger a capture.
 4. Let **Saving event** finish. In **Recordings → View topics**, check trigger time, reason, counts and integrity warnings. Keep `event.yaml` with the download. After upload, click a trigger marker in the cloud **Preview** timeline to jump to it.

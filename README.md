@@ -26,6 +26,7 @@ flowchart LR
 | Bench test | Observation |
 | --- | --- |
 | Sustained recording over Gigabit Ethernet | 39,600 of 39,600 messages saved at 110 MiB/s for 180 seconds |
+| Stationary six-axis arm, four 20 Hz streams | All 1,600 messages saved across 10 seconds before and 10 seconds after a software trigger on the updated Pi |
 | Triggered capture with four simulated 20 Hz streams | All 1,200 messages in the requested 15-second window were present |
 | RealSense D435i | 565 messages across five streams and two MCAP segments |
 
