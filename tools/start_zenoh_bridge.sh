@@ -29,9 +29,11 @@ PYDOMAIN
 # Both processes use the selected source domain and standard ROS environment. The helper
 # keeps control routes warm but creates sensor readers only for a requested scan.
 export ROS_DOMAIN_ID="$source_domain"
-bridge_pid= helper_pid=
+bridge_pid= helper_pid= trigger_pid=
 cleanup() {
   trap - EXIT INT TERM HUP
+  [[ -z "$trigger_pid" ]] || kill -TERM "$trigger_pid" 2>/dev/null || true
+  [[ -z "$trigger_pid" ]] || wait "$trigger_pid" 2>/dev/null || true
   [[ -z "$helper_pid" ]] || kill -TERM "$helper_pid" 2>/dev/null || true
   [[ -z "$helper_pid" ]] || wait "$helper_pid" 2>/dev/null || true
   [[ -z "$bridge_pid" ]] || kill -TERM "$bridge_pid" 2>/dev/null || true
@@ -44,6 +46,23 @@ trap 'exit 143' TERM HUP
 bridge_pid=$!
 python3 -B "$helper" --role source --domain "$source_domain" &
 helper_pid=$!
+# Keep optional rule failures outside the bridge/helper exit policy.
+if [[ -f "$project_dir/trigger_rules/service.py" && -n "${XDG_RUNTIME_DIR:-}" ]]; then
+  (
+    cd "$project_dir"
+    listener=
+    trap 'trap - TERM INT HUP; if [[ -n "$listener" ]]; then kill -TERM "$listener" 2>/dev/null || :; wait "$listener" || :; fi; exit 0' TERM INT HUP
+    while true; do
+      python3 -B -m trigger_rules.service --owner "$$" &
+      listener=$!
+      wait "$listener" || :
+      sleep 5 &
+      listener=$!
+      wait "$listener" || :
+    done
+  ) 9>&- &
+  trigger_pid=$!
+fi
 set +e
 wait -n "$bridge_pid" "$helper_pid"
 result=$?

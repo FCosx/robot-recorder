@@ -1,0 +1,29 @@
+version: 2
+# The managed listener follows the robot bridge domain.
+rules:
+  - name: arm_collision
+    enabled: true
+    source:
+      topic: /arm/robot_status
+      type: diagnostic_msgs/msg/DiagnosticArray
+      reliability: reliable
+      diagnostic_name: arm/controller
+      required_integers: [fsm_code, error_code, error]
+      max_age_ms: 1000
+    conditions:
+      any:
+        - {field: fsm_code, operator: "==", value: 21}
+        - {field: fsm_name, operator: "==", value: RobotCollisionStop, default: ""}
+        - {field: error_code, operator: "==", value: 10017}
+    clear_when:
+      all:
+        - {field: error, operator: "==", value: 0}
+        - {field: error_code, operator: "==", value: 0}
+        - {field: feedback_valid, operator: "!=", value: "false", default: "true"}
+    trigger:
+      mode: rising_edge
+      clear_samples: 3
+      reason: "collision_warning axis_id={error_axis_id}"
+      allowed_values:
+        error_axis_id: ["1", "2", "3", "4", "5", "6"]
+      fallback_reason: collision_warning

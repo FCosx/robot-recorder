@@ -23,6 +23,12 @@ else:
     import robot_environment
 
 TRIGGER_ASSETS = {
+    'rules-init.py': 'trigger_rules/__init__.py',
+    'rules-main.py': 'trigger_rules/__main__.py',
+    'rules-engine.py': 'trigger_rules/rules.py',
+    'rules-service.py': 'trigger_rules/service.py',
+    'arm-collision.yaml': 'trigger_rules/arm-collision.yaml',
+    'mobile-base.yaml': 'trigger_rules/mobile-base.yaml',
     'snap_trigger.py': 'tools/snap_trigger.py',
     'trigger.example.yaml': 'tools/trigger.example.yaml',
 }
@@ -85,7 +91,7 @@ def download(pi_url, name, destination, limit=1024 * 1024):
     # Prepared Pis do not expose the optional trigger kit on /setup/.
     # Direct Python installs use the same pinned files as the shell bootstrap.
     if not source and name in TRIGGER_ASSETS:
-        source = 'https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1'
+        source = 'https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0'
     if source and name in ASSETS:
         request = Request(source.rstrip('/') + '/' + ASSETS[name])
         opener = build_opener()
@@ -145,7 +151,7 @@ def startup_text(root, plan):
 
 
 def install_dependencies(distro, from_source):
-    required = ['curl', 'util-linux', 'python3-yaml', f'ros-{distro}-std-msgs', f'ros-{distro}-rmw-cyclonedds-cpp',
+    required = ['curl', 'util-linux', 'python3-yaml', f'ros-{distro}-std-msgs', f'ros-{distro}-diagnostic-msgs', f'ros-{distro}-rmw-cyclonedds-cpp',
                 f'ros-{distro}-rclpy', f'ros-{distro}-rosidl-runtime-py']
     if from_source:
         required += ['build-essential', 'cmake', 'libclang-dev', 'pkg-config',
@@ -365,8 +371,9 @@ def main(argv=None):
                 return 2
         print('Setup complete. ' + ('Manual test installation prepared.' if args.no_service else
               'The bridge starts automatically; no open terminal is required.'), flush=True)
-        print('Optional Event Recorder adapter and trigger.example.yaml installed in ' +
-              str(root / 'tools') + '. Your trigger.yaml is unchanged.', flush=True)
+        print('Optional automatic triggers: copy a template from ' + str(root / 'trigger_rules') +
+              ' to ~/.config/snap/trigger-rules.yaml and edit it. The managed bridge reloads saved rules.'
+              ' Existing rules and legacy trigger.yaml are preserved.', flush=True)
         if backup.exists():
             print('Previous files preserved at ' + str(backup), flush=True)
     return 0

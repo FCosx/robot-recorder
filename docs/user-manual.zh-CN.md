@@ -1,6 +1,6 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.18.1
+[English](user-manual.md) | **简体中文** · v0.19.0
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
@@ -22,12 +22,12 @@
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
 
-如有提示，输入机器人的 sudo 密码。等待 **Setup complete**，如有 **FAIL** 请先看文末排查。安装器检测 ROS 版本和域（未检测到域时默认 0），安装预编译桥接程序并注册机器人。服务开机自启，安装后可关闭终端，日常使用无需重装。桥接会一并安装可选的 Trigger 适配器和 YAML 示例。
+如有提示，输入机器人的 sudo 密码。等待 **Setup complete**，如有 **FAIL** 请先看文末排查。安装器检测 ROS 版本和域（未检测到域时默认 0），安装预编译桥接程序并注册机器人。服务开机自启，安装后可关闭终端，日常使用无需重装。桥接同时安装可选的 YAML 监听器及两份模板。
 
 ### 4. 安装完成后打开网页
 
@@ -51,9 +51,11 @@ bash /tmp/install_robot_bridge.sh
 
 在 **SNAP Local** 操作。普通录制和事件监测一次只能使用一种。手动试录无需 Trigger 配置。
 
+自动触发只需在机器人上配置 [trigger-rules.yaml](trigger-integration.zh-CN.md)，保存后自动加载。开始监测前检查 **Auto trigger · 1 rule ready**。
+
 1. 选好机器人和要保留的数据话题，切到 **Event Recorder**。无需勾选触发话题。默认保留触发前 5 秒、后 10 秒。**Before trigger (RAM)** 可选 2、3、5 或 10 秒。选择 10 秒需要更多可用内存。**After trigger** 可选 5、10、15、20 秒。
 2. 点 **Start monitoring**。树莓派在 RAM 中循环保留近期数据。等 **Ready for a trigger** 再复现问题。遇到 **Waiting for data** 时先检查话题是否在发布。
-3. 手动试录点一次 **Trigger now**。自动触发需先完成[机器人 Trigger 接入](trigger-integration.zh-CN.md)。`~/.config/snap/trigger.yaml` 放在机器人上，机器人程序检测到新事件时调用 `send()`。只复制配置不会触发。
+3. 自动触发时等待新报警。手动试录点一次 **Trigger now**。
 4. 等待 **Saving event** 完成，在 **Recordings → View topics** 核对触发时刻、原因、消息数和完整性警告。下载时保留 `event.yaml`。上传后在云端 **Preview** 点击时间轴上的 Trigger 标记跳转。
 5. 保存后会自动继续监测。结束时点 **Stop monitoring**，等当前事件保存完再关机。关闭网页不会停止监测，未触发就停止不会生成包。
 
@@ -113,7 +115,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

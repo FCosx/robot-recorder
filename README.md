@@ -36,13 +36,11 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 
 1. [Set up the robot and record your first bag](docs/user-manual.md). Download the bridge installer from GitHub on each robot once. A laptop used only for the browser needs no installation.
 2. Start the robot’s publishers. The Pi connects to one registered robot automatically. If several are online, select **Robot** under **Available topics**. Each recording uses one robot.
-3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [robot trigger integration](docs/trigger-integration.md). Use **Trigger now** to try it without code.
+3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [automatic YAML triggers](docs/trigger-integration.md). Use **Trigger now** to try it without code.
 4. Optional extras include [LoRa remote control](docs/lora-remote.md) without an IP connection to the Pi and [cloud upload and playback](docs/user-manual.md#cloud-library).
 
-## Upgrading to v0.18.1
+## Upgrading to v0.19.0
 
-For the 10 s option, update the [prepared Pi](docs/recorder-executable.md) and refresh SNAP Local. Select **Event Recorder → Before trigger (RAM) → 10 s**. The default remains 5 s. Existing v0.18.0 bridges, LoRa clients and trigger mappings can stay in place.
+Update the [Pi executable and page](docs/recorder-executable.md) and rerun step 3 of the manual while idle. Edit the [YAML rules](docs/trigger-integration.md) on the robot. The listener reloads saved changes. Normal capture, manual triggers and existing LoRa clients remain compatible. Stop any previous sender for the same alarm first.
 
-For versions before v0.18.0, rerun step 3 while idle and update any LoRa laptop with the [matching installer](https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/recorder-lora-remote.pyz). Keep its pairing and counter files.
-
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.1) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

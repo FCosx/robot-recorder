@@ -87,6 +87,21 @@ def set_domain(settings_path, settings, domain, result=None):
     return updated
 
 
+def trigger_status(owner, domain):
+    # Atomic snapshots in the same user runtime directory. No YAML or ROS work
+    # in the heartbeat loop. Ignore stale data from an earlier launcher.
+    try:
+        path = Path(os.environ['XDG_RUNTIME_DIR']) / 'snap-trigger-status.json'
+        with path.open('rb') as stream:
+            row = json.loads(stream.read(1024))
+        if (row['owner'] == owner and row['domain'] == domain
+                and 0 <= time.monotonic() - row['at'] <= 4):
+            return {key: row[key] for key in ('state', 'total', 'ready')}
+    except (KeyError, TypeError, ValueError, OSError):
+        pass
+    return {'state': 'offline'}
+
+
 def run_manager(settings_path, launch, wired_route):
     settings = json.loads(settings_path.read_text())
     credentials = json.loads((Path(settings['root']) / 'zenoh/robot-control.json').read_text())
@@ -118,6 +133,8 @@ def run_manager(settings_path, launch, wired_route):
                     'standby': True,
                     'running': child is not None and child.poll() is None,
                     'result': settings.get('control_result')}
+            if body['running']:
+                body['trigger'] = trigger_status(child.pid, settings['domain'])
             try:
                 if not authorized and not wired_route(urlsplit(settings['pi_url']).hostname):
                     time.sleep(1)

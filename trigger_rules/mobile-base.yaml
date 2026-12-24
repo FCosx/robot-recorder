@@ -1,0 +1,11 @@
+version: 2
+# The managed listener follows the robot bridge domain.
+rules:
+  - name: drive_alarm
+    source:
+      topic: /base/drive_fault
+      type: std_msgs/msg/Bool
+    conditions: {field: data, operator: "==", value: true}
+    trigger:
+      clear_samples: 2
+      reason: drive_controller_alarm

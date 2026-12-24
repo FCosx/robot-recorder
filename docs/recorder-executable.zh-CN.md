@@ -2,13 +2,13 @@
 
 [English](recorder-executable.md) | **简体中文**
 
-普通用户请按[使用手册](user-manual.zh-CN.md)操作。[v0.18.1 ARM64 归档](https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/robot-recorder-linux-aarch64.tar.gz)是已配置树莓派 5 的维护组件，运行环境为 Ubuntu 24.04.5、Python 3.12.3 和 ROS 2 Jazzy。空白设备还需配置系统服务、依赖、存储和外部资源。
+普通用户请按[使用手册](user-manual.zh-CN.md)操作。[v0.19.0 ARM64 归档](https://github.com/FCosx/robot-recorder/releases/download/v0.19.0/robot-recorder-linux-aarch64.tar.gz)是已配置树莓派 5 的维护组件，运行环境为 Ubuntu 24.04.5、Python 3.12.3 和 ROS 2 Jazzy。空白设备还需配置系统服务、依赖、存储和外部资源。
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建 | `20261224.pre10-745b8966532a` |
-| ELF 大小 | 2,996,192 字节 |
-| SHA-256 | `0a806e8c1d1b1211c348af5f97a91cb4ae3489d11d9a1512d52df0a8ee21cf29` |
+| 构建 | `20261224.yaml19-8adeee94803f` |
+| ELF 大小 | 2,996,448 字节 |
+| SHA-256 | `c5b4dd9d39a8951277c87c59db7a41062b7f7930cda0ac090639a46d664528c0` |
 | 入口 | `/opt/robot-recorder/current/robot-recorder` |
 
 将 `snap-normal-recorder` 和 `snap-event-engine` 作为可执行文件，与 `robot-recorder` 放在同一版本目录。配套部署 `index.html` 到树莓派录制器网页目录，保留匹配的来源选择与校时服务。回退时同时回退两个助手和页面。
@@ -17,7 +17,7 @@
 2. 按维护流程配套部署可执行文件、网页、辅助程序和资源。来源选择服务控制 TCP 7447 的机器人接入，`robot-recorder.service` 与 `robot-recorder-bridge.service` 都需要 `snap-source-gate.conf` 配置。先部署配套来源服务再启用选择功能。归档提供服务模板，实际设备另行配置外部资源与私有信息。
 3. 核对版本与服务。按手册分别更新旧版机器人和 LoRa 电脑。云端服务单独维护。
 
-重启录制服务后刷新 SNAP Local，检查 **Event Recorder → Before trigger (RAM)** 是否可选 10 秒。默认值仍为 5 秒。已使用 v0.18.0 的桥接、LoRa 和 Trigger 配置可继续使用。
+更新主程序和网页后，空闲时在机器人上重新执行桥接安装步骤。按 [YAML 接入指南](https://github.com/FCosx/robot-recorder/blob/v0.19.0/docs/trigger-integration.zh-CN.md)配置规则，再检查 Event Recorder 中的自动触发状态。原有 LoRa 客户端可继续使用。
 
 ```bash
 /opt/robot-recorder/current/robot-recorder --version

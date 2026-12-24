@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.18.1
+**English** | [简体中文](user-manual.zh-CN.md) · v0.19.0
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -22,12 +22,12 @@ Use the robot’s regular ROS account. Download the installer from **GitHub** in
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
 
-Enter the robot’s sudo password if prompted. Wait for **Setup complete** and resolve any **FAIL** below. The installer detects ROS and the domain (fallback 0), installs a prebuilt bridge and registers the robot. The service starts at boot. Close the terminal. Normal use needs no repeat installation. The optional trigger adapter and YAML example are installed with the bridge.
+Enter the robot’s sudo password if prompted. Wait for **Setup complete** and resolve any **FAIL** below. The installer detects ROS and the domain (fallback 0), installs a prebuilt bridge and registers the robot. The service starts at boot. Close the terminal. Normal use needs no repeat installation. The bridge includes an optional YAML listener and two templates.
 
 ### 4. Open the recorder after setup
 
@@ -51,9 +51,11 @@ Only the robot needs a bridge. Keep its wired link to the Pi connected. Local re
 
 Use **SNAP Local**. Stop ordinary recording before monitoring, and stop monitoring before switching back. A manual test needs no trigger configuration.
 
+For automatic capture, configure [trigger-rules.yaml](trigger-integration.md) on the robot. Changes reload automatically. Check for **Auto trigger · 1 rule ready** before monitoring.
+
 1. Select the robot and the data topics you want to keep. Choose **Event Recorder**. Leave the trigger topic unselected. The defaults are 5 s before and 10 s after. **Before trigger (RAM)** offers 2, 3, 5 or 10 s. The 10 s option requires more free memory. **After trigger** offers 5, 10, 15 or 20 s.
 2. Choose **Start monitoring**. The Pi keeps a rolling history in RAM. Wait for **Ready for a trigger** before reproducing the issue. If you see **Waiting for data**, check the publishers.
-3. Choose **Trigger now** once for a manual test. For automatic triggers, [connect the robot callback](trigger-integration.md). The file `~/.config/snap/trigger.yaml` belongs on the robot. Its program must call `send()` when an event occurs. Copying the file alone cannot trigger a capture.
+3. Wait for a new alarm or click **Trigger now** once for a manual test.
 4. Let **Saving event** finish. In **Recordings → View topics**, check trigger time, reason, counts and integrity warnings. Keep `event.yaml` with the download. After upload, click a trigger marker in the cloud **Preview** timeline to jump to it.
 5. Monitoring resumes automatically after saving. Choose **Stop monitoring** and let any active event finish before shutdown. Closing the page leaves monitoring active. Stopping without a trigger creates no bag.
 
@@ -113,7 +115,7 @@ A wired **browser-only** Linux laptop without a recorder address can use this ne
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.18.1/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

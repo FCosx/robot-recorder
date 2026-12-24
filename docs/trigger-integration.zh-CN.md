@@ -1,14 +1,57 @@
-# SNAP · 机器人 Trigger 接入指南
+# SNAP · 用 YAML 自动触发录制
 
-[English](trigger-integration.md) | **简体中文** · v0.18.1
+[English](trigger-integration.md) | **简体中文** · v0.19.0
 
-**现场操作人员**　只想试录时，按[事件录制步骤](user-manual.zh-CN.md#event-recorder)在 SNAP Local 点击 **Trigger now**，无需写代码或配置 YAML。
+在机器人的 ROS 2 话题中已经能读到报警时，只需编辑 YAML。树莓派负责缓存和保存。若只想手动试录，直接用 **Trigger now**。
 
-**机器人开发人员**　机器人程序判断什么时候触发。YAML 把程序传来的事件名映射成录制原因，它本身不会监视传感器或检测报警。树莓派在 RAM 中循环缓存勾选的话题，触发后将事件保存到 SSD。触发消息经 ROS 2 和 Zenoh 发送，适配器通过已配对的桥接控制连接查询接收和保存结果。
+## 1. 配置机器人
+
+先在空闲时按[手册第 3 步](user-manual.zh-CN.md)安装或升级一次 Bridge。使用运行桥接的 Linux 账号。若旧程序已在发送同一个报警，请先停止旧发送端，避免重复。
+
+以发布 `/arm/robot_status` 的机械臂为例。已有配置会保留。
+
+```bash
+mkdir -p ~/.config/snap
+cp -n ~/robot-recorder/trigger_rules/arm-collision.yaml ~/.config/snap/trigger-rules.yaml
+nano ~/.config/snap/trigger-rules.yaml
+```
+
+保存后自动生效，通常几秒内显示状态，无需重启。监听器跟随 Bridge 的 ROS 域和开机设置。更换机器人时先核对其报警话题和字段，再启用对应规则。
+
+## 2. 理解规则
+
+[机械臂模板](../trigger_rules/arm-collision.yaml)监听 `arm/controller` 的诊断字段。以下为触发条件节选。
+
+```yaml
+conditions:
+  any:
+    - {field: fsm_code, operator: "==", value: 21}
+    - {field: fsm_name, operator: "==", value: RobotCollisionStop, default: ""}
+    - {field: error_code, operator: "==", value: 10017}
+```
+
+任一条件命中即记录控制器报警。只确认报告了报警，无法据此判断是否发生物理碰撞。轴 ID 不明确时省略。持续报警只发送一次，连续 3 帧满足解除条件后重新待命。启动或更换规则时首个有效样本建立基线，已存在的报警不会补发。
+
+- [移动底盘模板](../trigger_rules/mobile-base.yaml)使用布尔信号。将示例话题换成实际名称。没有对应 ROS 数据时，需先由机器人侧提供。
+- 在 `rules` 下可放多条独立规则。每条只读取一个话题，支持 `any`、`all`、数值比较、字段路径及数组下标。消息类型须在机器人上可用，订阅可靠性须与发布端匹配。
+- 将所有规则的 `enabled` 设为 `false` 或移走文件即可关闭。错误配置暂停自动触发，普通录制和手动触发仍可用。请在空闲时修改。
+
+## 3. 验证
+
+在 **SNAP Local → Event Recorder** 勾选要保存的数据话题。要回看触发依据，也勾选报警来源。不要勾选 Trigger 消息本身。
+
+1. 确认 **Auto trigger · 1 rule ready**。等待数据时检查话题、消息字段和时间戳。配置错误时检查缩进、类型和字段名。
+2. 选择前后时长，点 **Start monitoring**。等待 **Ready for a trigger**，此时才有完整前窗。仅显示规则就绪时尚未开始缓存。
+3. 使用安全的测试信号。等待保存完成，在 **View topics** 核对原因、时间和完整性。监测结束后点 **Stop monitoring**。不要以实际碰撞测试。
+
+<details>
+<summary>旧版 v1 接口，仅用于已有程序主动调用 send() 的场景</summary>
+
+仅在保留原有发送程序时参考。不要同时启用同一事件的 YAML 规则。
 
 ## 1. 在机器人上配置
 
-按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，早于 v0.18.0 的桥接请在空闲时重新安装一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
+按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，早于 v0.19.0 的桥接请在空闲时重新安装一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
 
 ```bash
 cd ~/robot-recorder/tools
@@ -110,3 +153,5 @@ ros2 topic pub --once /snap/event_recorder/trigger std_msgs/msg/String \
 在 `/snap/event_recorder/trigger` 发布 `std_msgs/msg/String`，QoS 使用 Reliable、Volatile。`data` 写成 `snap|request_id|reason`，总长不超过 4,096 个 UTF-8 字节。每个新事件生成独立 ID，限 1–128 个英文字母、数字、下划线或短横线。`ui_` 前缀保留给网页。配置文件和原因中均不填写密码或密钥。
 
 网页能手动触发、机器人不能触发时，依次检查机器人来源、ROS 域、话题名、发现状态、桥接连接和回执。看到订阅者并不能证明录制成功。收尾和 3 秒冷却期内的新触发不会排队。采用默认前 5 秒、后 10 秒时，若开启合并，第 8 秒再次触发可把同一个包延长到首次触发后约第 18 秒。关闭合并时，录制中的第二次触发会被拒绝。
+
+</details>

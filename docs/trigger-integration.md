@@ -1,14 +1,57 @@
-# SNAP · Connect a robot trigger
+# SNAP · Automatic triggers with YAML
 
-**English** | [简体中文](trigger-integration.zh-CN.md) · v0.18.1
+**English** | [简体中文](trigger-integration.zh-CN.md) · v0.19.0
 
-**For operators** — To try Event Recorder without code, use **Trigger now** in SNAP Local. See the [recording steps](user-manual.md#event-recorder).
-
-**For robot developers** — Your application decides when an event occurs. The YAML file maps a key to the reason saved with the bag. It does not watch sensors or issue alarms. The Pi buffers only the selected topics in RAM, then saves the event to its SSD. Trigger messages travel over ROS 2 and Zenoh. The adapter checks delivery and saving through the paired bridge's control connection.
+If a ROS 2 topic already reports the alarm, edit one YAML file on the robot. The Pi buffers and saves your selected topics. To try a manual capture, use **Trigger now** without configuring a rule.
 
 ## 1. Configure the robot
 
-Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle for bridges older than v0.18.0. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
+While idle, install or upgrade the bridge once using [step 3 of the manual](user-manual.md). Sign in as the Linux user running the bridge. Stop any older sender for the same alarm before enabling this rule to avoid duplicates.
+
+For an arm publishing `/arm/robot_status`, use the following commands. They preserve an existing file.
+
+```bash
+mkdir -p ~/.config/snap
+cp -n ~/robot-recorder/trigger_rules/arm-collision.yaml ~/.config/snap/trigger-rules.yaml
+nano ~/.config/snap/trigger-rules.yaml
+```
+
+Saved rules reload within a few seconds. The listener follows the bridge's ROS domain and startup settings. Check the actual alarm topic and fields before enabling a rule on a different robot.
+
+## 2. Understand the rule
+
+The [arm template](../trigger_rules/arm-collision.yaml) reads the diagnostic values reported by `arm/controller`. This excerpt shows the three alternative signals.
+
+```yaml
+conditions:
+  any:
+    - {field: fsm_code, operator: "==", value: 21}
+    - {field: fsm_name, operator: "==", value: RobotCollisionStop, default: ""}
+    - {field: error_code, operator: "==", value: 10017}
+```
+
+Any match reports a controller alarm. It cannot establish physical contact. An unknown axis ID is omitted. One sustained alarm sends one request. Three consecutive clear samples rearm this rule. At startup or after a rule change the first valid sample establishes a baseline, so existing alarms are not replayed.
+
+- The [mobile base example](../trigger_rules/mobile-base.yaml) uses a Boolean signal. Substitute your robot's topic. If the signal is missing, the robot needs to publish it first.
+- Add independent entries under `rules`. Each reads one topic and supports `any`, `all`, numeric comparisons, field paths and array indices. Install the message interface on the robot and match the publisher's reliability.
+- To disable automatic triggers, set all rules to `enabled: false` or move the file away. Invalid settings pause automatic triggers. Manual triggers and normal recording remain available. Edit while idle.
+
+## 3. Verify capture
+
+In **SNAP Local → Event Recorder**, select the data to save. Include the alarm source for playback. Leave the trigger message itself unselected.
+
+1. Check for **Auto trigger · 1 rule ready**. If waiting, check the source, fields and timestamps. For a YAML error, check indentation, types and field names.
+2. Set the window and click **Start monitoring**. Wait for **Ready for a trigger** to confirm the pre-trigger buffer has filled. A ready rule alone does not start buffering.
+3. Use a safe test signal. Wait for saving to finish and check reason, time and integrity in **View topics**. Choose **Stop monitoring** when done. Never create a real collision for testing.
+
+<details>
+<summary>Legacy v1 integration for software that calls send() directly</summary>
+
+Use this only for an existing sender. Do not enable a YAML rule for the same event.
+
+## 1. Configure the robot
+
+Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle for bridges older than v0.19.0. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
 
 ```bash
 cd ~/robot-recorder/tools
@@ -110,3 +153,5 @@ A request ID identifies one trigger. The Pi assigns an `event_id` to one saved w
 Publish `std_msgs/msg/String` with Reliable, Volatile QoS on `/snap/event_recorder/trigger`. The payload is `snap|request_id|reason`, at most 4,096 UTF-8 bytes. Use a new ID per event, 1–128 ASCII letters, digits, underscores or hyphens. The `ui_` prefix is reserved. Keep credentials out of YAML and reasons.
 
 If **Trigger now** works but the robot trigger fails, check the selected robot, ROS domain, exact topic name, discovery, bridge connection and receipt state. A visible subscriber alone does not confirm saving. During finalization or the 3 s cooldown, new triggers are not queued. For the default 5 s before / 10 s after window, two accepted triggers 8 s apart with merging on produce one bag ending about 18 s after the first trigger. With merging off, the second trigger during capture is rejected.
+
+</details>

@@ -33,6 +33,9 @@ class TriggerGuideTests(unittest.TestCase):
             text = (ROOT / f"docs/trigger-integration{lang}.md").read_text()
             with tempfile.TemporaryDirectory() as tmp:
                 file = Path(tmp) / "trigger.yaml"
+                self.assertIn("trigger-rules.yaml", text)
+                self.assertIn("RobotCollisionStop", text)
+                text = text.split("<details>", 1)[1]
                 file.write_text(re.search(r"```yaml\n(.*?)```", text, re.S).group(1))
                 self.assertEqual(snap_trigger.TriggerMap.load(file),
                                  snap_trigger.TriggerMap.load(EXAMPLE))
