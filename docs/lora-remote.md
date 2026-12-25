@@ -1,6 +1,6 @@
 # SNAP · LoRa remote
 
-**English** | [简体中文](lora-remote.zh-CN.md) · v0.19.1
+**English** | [简体中文](lora-remote.zh-CN.md) · v0.19.2
 
 Complete the [robot setup](user-manual.md) first. The radio carries commands and status. Sensor data travels over Ethernet and recordings stay on the Pi. The operator laptop needs Linux, Python 3, OpenSSL and a paired USB radio. No ROS installation or Pi IP address is required.
 
@@ -10,7 +10,7 @@ If updating, stop the existing controller first with `python3 -B ~/robot-recorde
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.19.1/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.2/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -35,13 +35,12 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 
 ## Event monitoring
 
-Set the window and start or stop monitoring in [SNAP Local](user-manual.md#event-recorder). Event status is read-only on LoRa. Normal recording buttons stay disabled during monitoring.
+1. Choose **Event Recorder** and select the topics to buffer. Choose 2, 3, 5 or 10 seconds before the trigger and 5, 10, 15 or 20 seconds after it. Defaults are 5 and 10 seconds.
+2. Click **Start monitoring** and wait for **Ready for a trigger**. The Pi buffers data in RAM. Wait for a [YAML rule](trigger-integration.md) on the robot or click **Trigger now** once. The manual trigger takes effect when it reaches the Pi.
+3. **Merge overlapping triggers** is on by default. Another trigger during capture or a click on **Extend event** extends the same bag. With merging off, triggers during capture are rejected.
+4. Click **Stop monitoring** on either page and wait for the Pi to return to idle. Stop before changing the window. Use **Refresh recordings** to verify saved events.
 
-- **Auto trigger · 1 rule ready** means one [YAML rule](trigger-integration.md) is ready on the robot. The Pi may still be idle.
-- **Filling buffer…** indicates warm-up. Wait for **Ready for a trigger** and the before/after times for a full pre-trigger window.
-- **Recording event** indicates capture. Check the reason and final save result in SNAP Local.
-
-Update the Pi and remote to v0.19.1 for these details. Older Pi agents still provide basic event status. Stale rule indicators disappear when the robot disconnects.
+Normal recording and monitoring are mutually exclusive. Monitoring continues if the radio disconnects. Check the current status before retrying. Event controls require v0.19.2 or later on both the Pi and LoRa laptop. With an older version, use [SNAP Local](user-manual.md#event-recorder).
 
 ## Troubleshooting
 

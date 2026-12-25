@@ -259,6 +259,54 @@
     }
   </style>
   <style data-lora="event-status">
+    .recording-mode { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:#edf3f5; border-radius:11px; }
+    .recording-mode button { padding:7px 4px; background:transparent; border-color:transparent; color:var(--muted); }
+    .recording-mode button[aria-pressed=true] { background:white; color:var(--accent); box-shadow:0 1px 4px #17384a20; }
+    .recording-mode button:disabled { color:#758993; }
+    .recording-mode svg { flex:none; width:17px; height:17px; }
+    #event-panel { display:flex; flex-direction:column; gap:14px; flex:1; }
+    .event-heading,.event-merge { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+    .event-heading span { color:var(--accent); background:var(--tint); font-size:.81rem; font-weight:650; border-radius:20px; padding:4px 10px; }
+    .event-window { padding:14px 16px 10px; background:var(--subtle); border-radius:10px; }
+    .event-axis { position:relative; padding-top:27px; font-size:.81rem; font-weight:600; }
+    .event-axis::before { content:""; position:absolute; left:var(--trigger); top:20px; bottom:22px; width:2px; background:var(--ink); transform:translateX(-50%); }
+    .event-axis::after { content:""; position:absolute; left:var(--trigger); top:19px; width:7px; height:7px; transform:translateX(-50%); border-radius:50%; background:var(--ink); }
+    .event-pin { position:absolute; top:-3px; left:clamp(22px,var(--trigger),calc(100% - 22px)); transform:translateX(-50%); }
+    .event-bar { height:16px; border-radius:5px; background:var(--accent); overflow:hidden; }
+    .event-bar::before { content:""; display:block; height:100%; width:var(--trigger); background:repeating-linear-gradient(120deg,#b8e2da 0 5px,#98d1c6 5px 7px); }
+    .event-range { display:flex; justify-content:space-between; margin-top:7px; color:var(--muted); }
+    .event-fields select { color:var(--ink); background:white; border:1px solid #c7d5db; border-radius:7px; font:inherit; font-size:.94rem; min-height:38px; padding:6px 8px; }
+    .event-merge { min-height:44px; cursor:pointer; font-weight:600; font-size:.9rem; }
+    .event-merge small { display:block; font-weight:400; color:var(--muted); margin-top:3px; font-size:.82rem; }
+    .event-merge input { appearance:none; flex:none; margin:0; cursor:pointer; padding:3px; width:38px; height:22px; border-radius:16px; background:#718896; }
+    .event-merge input::before { content:""; display:block; width:16px; height:16px; border-radius:50%; background:white; }
+    .event-merge input:checked { background:var(--accent); }
+    .event-merge input:checked::before { transform:translateX(16px); }
+    .event-actions { margin-top:auto; }
+    .event-actions:has(#event-stop[hidden]) {grid-template-columns:1fr}
+    #event-start:enabled,#event-fire:enabled { background:var(--accent); border-color:var(--accent); color:white; }
+    #event-panel .event-note { line-height:1.45; }
+    .recording-mode button[aria-pressed=true]:disabled {opacity:1;color:var(--accent)}
+    .event-fields select:disabled {opacity:1}
+    .event-actions button { min-height:44px; padding:6px; }
+    .event-note { text-align:center; color:var(--muted); font-size:.81rem; margin-top:-6px; }
+    @media (max-width:640px), (pointer:coarse) {
+      .event-fields select { min-height:44px; font-size:16px; }
+    }
+    @media (max-width:390px) {
+      .recording-mode button { font-size:.81rem; gap:4px; }
+      .recording-mode svg { display:none; }
+    }
+
+    .controls:has(#event-panel:not([hidden])) > :is(.transport,.split-options,.recording-timer,.storage-metrics) {display:none}
+    .controls:has(#event-panel:not([hidden])) .recorder-status span {display:block}
+    .controls:has(#event-panel:not([hidden])) .trigger-state {margin-top:-6px}
+    .controls:has(#event-panel:not([hidden])) .recording-mode {order:-5}
+    .controls:has(#event-panel:not([hidden])) #event-panel {order:0}
+    .controls .recording-mode {order:-5}
+    .recording-mode button {min-height:44px}
+    .controls .event-actions button {min-height:46px}
+
     .trigger-state { display:flex; gap:7px; align-items:center; font-size:.86rem; font-weight:550; color:var(--muted); margin-top:6px; }
     .trigger-state::before { content:""; background:currentColor; width:8px; height:8px; border-radius:50%; flex:none; }
     .trigger-state.ready { color:var(--accent); }
@@ -306,11 +354,20 @@
         <p id="bandwidth-note" class="muted" role="status" hidden></p>
       </section>
       <section class="card controls" aria-label="Recording controls">
+        <div class="recording-mode" role="group" aria-label="Recording mode">
+          <button id="normal-mode" type="button" aria-pressed="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="4" fill="currentColor"/></svg>
+            Normal recording
+          </button>
+          <button id="event-mode" type="button" aria-pressed="false" aria-controls="event-panel" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10h4l3-8 4 16 3-8h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            Event Recorder
+          </button>
+        </div>
         <div role="status" id="status" class="recorder-status">
           <strong id="state">Connecting to recorder…</strong>
           <span id="name">Waiting for recorder status.</span>
         </div>
-        <p class="trigger-state" id="trigger-state" role="status" hidden></p>
         <p id="robot-link-warning" class="connection-warning" role="status" hidden></p>
         <div id="timer" class="recording-timer" role="timer" hidden>
           <div class="timer-heading">
@@ -345,6 +402,42 @@
           <button id="start" disabled>Begin recording</button>
           <button id="stop" class="stop" disabled>Stop recording</button>
         </div>
+        <section id="event-panel" aria-labelledby="event-mode" hidden>
+          <div class="event-heading">
+            <h2>Capture window</h2>
+            <span id="event-duration" aria-live="polite"></span>
+          </div>
+          <p class="trigger-state" id="trigger-state" role="status" hidden></p>
+          <div class="event-window" aria-hidden="true">
+            <div class="event-axis" id="event-axis">
+              <span class="event-pin">Trigger</span>
+              <div class="event-bar"></div>
+              <div class="event-range"><span id="event-left"></span><span id="event-right"></span></div>
+            </div>
+          </div>
+          <div class="split-fields event-fields">
+            <label>Before trigger (RAM)
+              <select id="event-before" autocomplete="off">
+                <option value="2">2 s</option><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option>
+              </select>
+            </label>
+            <label>After trigger
+              <select id="event-after" autocomplete="off">
+                <option value="5">5 s</option><option value="10" selected>10 s</option><option value="15">15 s</option><option value="20">20 s</option>
+              </select>
+            </label>
+          </div>
+          <label class="event-merge">
+            <span>Merge overlapping triggers<small id="event-merge-detail"></small></span>
+            <input type="checkbox" id="event-merge" role="switch" aria-label="Merge overlapping triggers" aria-describedby="event-merge-detail" autocomplete="off" checked>
+          </label>
+          <div class="split-fields event-actions">
+            <button id="event-start" type="button" disabled>Start monitoring</button>
+            <button id="event-fire" type="button" hidden disabled>Trigger now</button>
+            <button id="event-stop" class="stop" type="button" hidden disabled>Stop monitoring</button>
+          </div>
+          <p class="event-note" id="event-note">Select topics to buffer in RAM. A trigger saves the event to disk.</p>
+        </section>
         <div class="notice row">
           <p id="notice" role="status" aria-live="polite">Connecting…</p>
           <button id="dismiss-notice" class="secondary" hidden>Dismiss</button>
@@ -435,7 +528,7 @@ function statusPresentation(d){
  if(!d.radio_connected)return {kind:'offline',title:d.age_seconds==null?'Connecting to recorder…':'Recorder status outdated',detail:d.error||'Waiting for a fresh recorder reply.'};
  if(d.synchronized===false)return {kind:'offline',title:'Synchronizing with recorder',detail:'Wait for radio synchronization before sending a command.'};
  const e=s.event;
- const windowText=e?.before&&e?.after?e.before+' s before · '+e.after+' s after':'Manage in SNAP Local.';
+ const windowText=e?.before&&e?.after?e.before+' s before · '+e.after+' s after':d.event_controls?'Waiting for current status.':'Manage in SNAP Local.';
  if(s.state==='monitoring'&&e){
    const phase={
     WARMING:['blocked','Filling buffer…'],WAITING:['blocked','Waiting for topic data'],
@@ -444,7 +537,7 @@ function statusPresentation(d){
    }[e.state];
    if(phase&&s.robot_ready!==false)return {kind:phase[0],title:phase[1],detail:windowText};
  }
- if(s.state==='monitoring')return {kind:'ready',title:'Event monitoring',detail:'Manage in SNAP Local.'};
+ if(s.state==='monitoring')return {kind:'ready',title:'Event monitoring',detail:d.event_controls?'Waiting for current buffer status.':'Manage in SNAP Local.'};
  if(s.state==='event_recording'&&e?.state==='FINALIZING')return {kind:'stopping',title:'Finishing event…',detail:windowText};
  if(s.state==='event_recording')return {kind:'recording',title:'Recording event',detail:windowText};
  if(s.state==='event_stopping')return {kind:'stopping',title:'Stopping event monitoring…',detail:''};
@@ -482,7 +575,7 @@ class CommandFeedback{
   const command=d.last_command;
   const failed=command&&!['ok','accepted','already_idle'].includes(command.result);
   if(command&&this.commandKey!==this.dismissed&&(failed||now-this.commandAt<6000)){
-   const label={start:'Start',stop:'Stop',upload:'Upload',cloud:'Upload mode','cloud-stop':'Stop uploads',source:'Robot selection',domain:'Robot domain',delete:'Delete'}[command.action]||'Command';
+   const label={'start monitoring':'Start monitoring','stop monitoring':'Stop monitoring',trigger:'Trigger',start:'Start',stop:'Stop',upload:'Upload',cloud:'Upload mode','cloud-stop':'Stop uploads',source:'Robot selection',domain:'Robot domain',delete:'Delete'}[command.action]||'Command';
    return {text:`${label}: ${command.message}`,kind:failed?'error':'success',dismissible:Boolean(failed)};
   }
   if(d.status.state==='idle'&&d.completion_pending)return {text:'Recording finished · fetching final bag details…',kind:'info'};
@@ -577,11 +670,75 @@ function renderRobotDomain(d){
  $('apply-domain').disabled=busy||!value?.connected;
  $('apply-domain').textContent=d.pending==='domain'||value?.pending!=null?'Applying…':'Apply domain';
 }
+let eventMode=false;
+function setEventMode(on){
+ eventMode=on;
+ $('event-panel').hidden=!on;
+ $('event-mode').setAttribute('aria-pressed',String(on));
+ $('normal-mode').setAttribute('aria-pressed',String(!on));
+}
+function syncEventControls(d){
+ const s=d.status,e=s.event,controls=d.event_controls;
+ const active=['monitoring','event_recording','event_stopping'].includes(s.state);
+ const locked=sending||!!d.pending||!d.radio_connected||!d.synchronized;
+ if(active&&controls)setEventMode(true);
+ else if(['starting','recording','stopping'].includes(s.state))setEventMode(false);
+ $('normal-mode').disabled=locked||s.state!=='idle';
+ $('event-mode').disabled=locked||s.state!=='idle'||!controls?.available;
+ if(active&&e?.before&&e.after&&controls){
+   $('event-before').value=String(e.before);
+   $('event-after').value=String(e.after);
+   $('event-merge').checked=e.merge;
+ }
+ const before=Number($('event-before').value);
+ const limited=controls?.blocked||(controls?.blocked_10s&&before===10);
+ let count=0;
+ for(const input of document.querySelectorAll('#topic-list input')){
+   const row=input.parentElement, name=row.querySelector('.topic-rate').dataset.topic;
+   const control=eventMode&&name.startsWith('/snap/event_recorder/');
+   if(control)chosen.delete(name);
+   input.checked=chosen.has(name);
+   input.disabled=locked||s.state!=='idle'||control;
+   row.hidden=control;
+   if(!control)count++;
+ }
+ $('topic-count').textContent=count||'';
+ for(const id of ['event-before','event-after','event-merge'])$(id).disabled=active||locked;
+ $('event-start').hidden=active;
+ $('event-start').disabled=!eventMode||!d.event_fresh||limited||!d.can_start||locked||d.topics_loading||
+    !chosen.size||!topicRevision||topicRevision==='0000000000000000';
+ $('event-stop').hidden=$('event-fire').hidden=!active;
+ $('event-stop').disabled=locked||!d.can_event_stop;
+ $('event-fire').disabled=locked||!d.can_event_trigger;
+ const firing=d.pending==='trigger'||localAction==='event/trigger';
+ $('event-fire').textContent=firing?'Sending…':active&&!e?'Waiting…':
+   e?.state==='CAPTURING'?(e.merge?'Extend event':'Recording…'):'Trigger now';
+ $('event-start').textContent=d.pending==='start monitoring'?'Starting…':'Start monitoring';
+ $('event-stop').textContent=d.pending==='stop monitoring'?'Stopping…':'Stop monitoring';
+ $('event-note').textContent=!controls?.available?'Event controls unavailable. Check the Pi version.':
+   active?(s.state==='event_stopping'?'Waiting for the Pi to finish.':
+     (s.topic_count??0)+(s.topic_count===1?' topic':' topics')+' monitored · '+bytes(s.free_bytes)+' free'):
+   limited?(controls.blocked?'Check memory and storage on the Pi.':'Low memory. Choose 5 s or less.'):
+   'Select topics to buffer in RAM. A trigger saves the event to disk.';
+ renderEventWindow();
+}
+    function renderEventWindow() {
+      const before = Number($('event-before').value);
+      const after = Number($('event-after').value);
+      $('event-duration').textContent = (before + after) + ' s total';
+      $('event-axis').style.setProperty('--trigger', (100 * before / (before + after)) + '%');
+      $('event-left').textContent = '−' + before + ' s';
+      $('event-right').textContent = '+' + after + ' s';
+      $('event-merge-detail').textContent = $('event-merge').checked
+        ? 'Keep one bag until ' + after + ' s after the last trigger.'
+        : 'Ignore new triggers while the current bag is recording.';
+    }
 function updateControls(d){
  renderRobotDomain(d);
+ syncEventControls(d);
  $('dismiss-notice').disabled=sending||!d.radio_connected;
  renderBandwidth(d);
- $('start').disabled=sending||!d.can_start||d.status.robot_ready===false||d.status.robot_domain?.selection_required||d.topics_loading||chosen.size===0||topicRevision==='0000000000000000';
+ $('start').disabled=eventMode||sending||!d.can_start||d.status.robot_ready===false||d.status.robot_domain?.selection_required||d.topics_loading||chosen.size===0||topicRevision==='0000000000000000';
  $('stop').disabled=sending||!d.can_stop;
  $('split-options').disabled=sending||!d.can_start||!d.splitting_supported;
  $('refresh-topics').disabled=!metadataReady(d)||d.status.robot_domain?.selection_required||d.bandwidth_loading||!d.can_start;
@@ -717,7 +874,11 @@ function render(d){
  $('link').textContent=live?'Radio connected':d.age_seconds==null?'Waiting for radio':'Radio contact lost';$('link').className='badge '+(live?'good':'bad');
  const showRules=live&&d.synchronized&&s.robot_ready&&['idle','monitoring','event_recording'].includes(s.state);
  renderTriggerState(showRules?s.robot_domain:null);
- const view=statusPresentation(d);$('state').textContent=view.title;$('status').className='recorder-status is-'+view.kind;$('name').textContent=view.detail;
+ if(['monitoring','event_recording','event_stopping'].includes(s.state)&&d.event_controls)setEventMode(true);
+ const view=statusPresentation(d);
+ if(eventMode&&s.state==='idle'&&view.kind==='ready'){
+   view.title='Ready to monitor';view.detail='Choose the capture window and start monitoring.';
+ }$('state').textContent=view.title;$('status').className='recorder-status is-'+view.kind;$('name').textContent=view.detail;
  const linkWarning=live&&!(s.state==='idle'&&s.robot_ready===false)?robotLinkWarning(s):'';$('robot-link-warning').hidden=!linkWarning;$('robot-link-warning').textContent=linkWarning;
  $('bag').textContent=bytes(s.bag_bytes);$('free').textContent=bytes(s.free_bytes);$('total').textContent=s.total_bytes==null?'Storage unavailable':`of ${bytes(s.total_bytes)} total`;
  const available=Number.isFinite(s.free_bytes)&&Number.isFinite(s.total_bytes)&&s.total_bytes>0,critical=available&&s.storage_warning&&!s.can_start&&s.robot_ready!==false&&!s.robot_domain?.selection_required&&!s.robot_domain?.switching&&s.robot_domain?.pending==null;
@@ -772,12 +933,23 @@ async function refresh(){
   $('browser-error').textContent='Cannot reach this laptop’s LoRa controller. Check that it is running.';
  }finally{setTimeout(refresh,1000)}
 }
+$('event-mode').onclick=()=>{setEventMode(true);render(lastStatus)};
+$('normal-mode').onclick=()=>{setEventMode(false);render(lastStatus)};
+for(const id of ['event-before','event-after','event-merge'])$(id).onchange=()=>updateControls(lastStatus);
+$('event-start').onclick=()=>command('event/start',{
+ indices:topicNames.map((name,i)=>chosen.has(name)?i:-1).filter(i=>i>=0),revision:topicRevision,
+ before:Number($('event-before').value),after:Number($('event-after').value),merge:$('event-merge').checked
+});
+$('event-stop').onclick=()=>command('event/stop',{session:lastStatus.event_session});
+$('event-fire').onclick=()=>command('event/trigger',{session:lastStatus.event_session,
+ extend:lastStatus.status.event?.state==='CAPTURING'});
 async function command(action,extra={}){
  if(action==='start'&&![$('split-size'),$('split-duration')].every(input=>input.reportValidity())){feedback.fail('Enter a whole positive MiB or seconds value, or leave the split limit blank.');render(lastStatus);return;}
- sending=true;localAction=action;feedback.begin(`Sending ${action}…`);if(action==='stop'){stopRequestActive=true;recordingTimer.pause();updateTimer()}if(lastStatus)updateControls(lastStatus);
+ const label={'event/start':'start monitoring','event/trigger':'trigger','event/stop':'stop monitoring'}[action]||action;
+ sending=true;localAction=action;feedback.begin(`Sending ${label}…`);if(action==='stop'){stopRequestActive=true;recordingTimer.pause();updateTimer()}if(lastStatus)updateControls(lastStatus);
  const body=action==='start'?{mode:'selected',indices:topicNames.map((name,index)=>chosen.has(name)?index:-1).filter(index=>index>=0),revision:topicRevision,max_bag_size_mib:$('split-size').value===''?null:$('split-size').valueAsNumber,max_bag_duration_seconds:$('split-duration').value===''?null:$('split-duration').valueAsNumber}:extra;
- $('notice').textContent=`Sending ${action}…`;
- try{const r=await fetch('/api/'+action,{method:'POST',headers:{'X-LoRa-Control':'__CONTROL_TOKEN__','Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(3000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request rejected');feedback.clear();const snapshot=await fetch('/api/status',{signal:AbortSignal.timeout(3000)});if(snapshot.ok){lastStatus=await snapshot.json();render(lastStatus)}$('notice').textContent=['start','stop','delete','upload','cloud','cloud-stop'].includes(action)?`Sending ${action} · waiting for recorder acknowledgment…`:'Loading over LoRa…'}catch(e){feedback.fail(e.message+'; check updated status before retrying');$('notice').textContent=e.message;$('notice').className='error';$('dismiss-notice').hidden=false}finally{sending=false;localAction=null;if(action==='stop')stopRequestActive=false;if(lastStatus)updateControls(lastStatus)}
+ $('notice').textContent=`Sending ${label}…`;
+ try{const r=await fetch('/api/'+action,{method:'POST',headers:{'X-LoRa-Control':'__CONTROL_TOKEN__','Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(3000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request rejected');feedback.clear();const snapshot=await fetch('/api/status',{signal:AbortSignal.timeout(3000)});if(snapshot.ok){lastStatus=await snapshot.json();render(lastStatus)}$('notice').textContent=['start','stop','delete','upload','cloud','cloud-stop','event/start','event/stop','event/trigger'].includes(action)?`Sending ${label} · waiting for recorder acknowledgment…`:'Loading over LoRa…'}catch(e){feedback.fail(e.message+'; check updated status before retrying');$('notice').textContent=e.message;$('notice').className='error';$('dismiss-notice').hidden=false}finally{sending=false;localAction=null;if(action==='stop')stopRequestActive=false;if(lastStatus)updateControls(lastStatus)}
 }
 $('apply-domain').onclick=()=>{if($('robot-domain').reportValidity())command('robot-domain',{domain:$('robot-domain').valueAsNumber,revision:lastStatus?.status.robot_domain?.revision})};
 $('robot-source').onchange=()=>command('robot-source',{slot:Number($('robot-source').value),revision:lastStatus?.status.robot_domain?.revision});

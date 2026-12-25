@@ -39,8 +39,8 @@ flowchart LR
 3. 需要保存故障前后数据时，按[事件录制步骤](docs/user-manual.zh-CN.md#event-recorder)点击 **Trigger now** 试录。要自动触发，请按[Trigger 指南](docs/trigger-integration.zh-CN.md)设置机器人端 YAML 规则，无需编写 Python。
 4. 还可以选用 [LoRa 远程控制](docs/lora-remote.zh-CN.md)或[云端上传与回放](docs/user-manual.zh-CN.md#云端录制库)。
 
-## 升级到 v0.19.1
+## 升级到 v0.19.2
 
-更新[树莓派](docs/recorder-executable.zh-CN.md)和 [LoRa 电脑](docs/lora-remote.zh-CN.md)即可查看触发规则和缓存状态。机器人已安装 v0.19.0 桥接时无需重装。更早版本请在空闲时重新执行手册第 3 步，再配置 [YAML 规则](docs/trigger-integration.zh-CN.md)。
+更新[树莓派](docs/recorder-executable.zh-CN.md)和 [LoRa 电脑](docs/lora-remote.zh-CN.md)即可在两端启停事件监测、设置时长和手动触发。机器人已安装 v0.19.0 桥接时无需重装。更早版本请在空闲时重新执行手册第 3 步，再配置 [YAML 规则](docs/trigger-integration.zh-CN.md)。
 
-[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.1) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)
+[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.2) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)

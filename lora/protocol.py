@@ -36,6 +36,7 @@ DOMAIN_STATUS_REQUEST = b'\x01'  # Opt in: old remotes retain their original sta
 UPLINK_STATUS_REQUEST = b'\x02'  # Includes domain, plus uplink in cloud flags bits 3–4.
 SOURCE_STATUS_REQUEST = b'\x03'  # Optional robot list. Earlier radios keep their exact frame layout.
 TRIGGER_STATUS_REQUEST = b'\x04'  # Opt-in rule and event telemetry.
+EVENT_STATUS_REQUEST = b'\x05'  # A3 adds control capability and merge to A2.
 CLOUD_UPLINKS = (None, 'router', 'wifi')
 ROBOT_DOMAIN = struct.Struct('!BBIB')  # confirmed, pending/255, revision, state flags
 DOMAIN_COMMAND = struct.Struct('!BI')
@@ -64,6 +65,9 @@ class Op(IntEnum):
     UPLOAD_STOP = 13
     ROBOT_DOMAIN = 14
     ROBOT_SOURCE = 15
+    EVENT_START = 16
+    EVENT_STOP = 17
+    EVENT_TRIGGER = 18
 
 
 class State(IntEnum):
@@ -96,9 +100,17 @@ class Result(IntEnum):
     TOO_LARGE = 18
     INVALID_SPLIT = 19
     DOMAIN_UNAVAILABLE = 20
+    EVENT_UNAVAILABLE = 21
+    EVENT_CHANGED = 22
+    EVENT_LIMIT = 23
+    EVENT_INVALID = 24
 
 
 RESULT_TEXT = {
+    Result.EVENT_UNAVAILABLE: "Event Recorder unavailable on the Pi",
+    Result.EVENT_CHANGED: "Monitoring changed or trigger not ready. Check fresh status.",
+    Result.EVENT_LIMIT: "Check memory and storage on the Pi or choose a shorter window.",
+    Result.EVENT_INVALID: "Check the monitoring window and refresh topics.",
     Result.OK: "Status received",
     Result.ACCEPTED: "Command accepted by recorder",
     Result.ALREADY_RECORDING: "A recording is already running",
@@ -130,6 +142,34 @@ EVENT_PHASES = (None, 'WARMING', 'READY', 'CAPTURING', 'FINALIZING', 'COOLDOWN',
                 'DRAINING', 'WAITING')
 PRE_WINDOWS = (None, 2, 3, 5, 10)
 POST_WINDOWS = (None, 5, 10, 15, 20)
+
+
+def event_options(before, after, merge):
+    if (type(before) is not int or before not in PRE_WINDOWS[1:]
+            or type(after) is not int or after not in POST_WINDOWS[1:] or type(merge) is not bool):
+        raise ValueError('Invalid trigger window or merge setting')
+    return bytes((before, after, int(merge)))
+
+
+def event_status(status, room):
+    # Keep older clients strictly read-only. One extra byte only on request.
+    event = status.get('event') or {}
+    flags = (int(bool(status.get('event_available'))) | int(bool(event.get('merge'))) << 1
+             | int(bool(status.get('event_retry_blocked'))) << 2
+             | int(bool(status.get('event_retry_blocked_10s'))) << 3)
+    return bytes((0xA3, flags)) + trigger_status(status['robot_domain'], event, room - 1)[1:]
+
+
+def read_event_status(data):
+    if len(data) < 8 or data[1] > 15:
+        raise ValueError('Invalid event control status')
+    flags = data[1]
+    result = read_trigger_status(bytes((0xA2,)) + data[2:])
+    result['event_controls'] = dict(available=bool(flags & 1), blocked=bool(flags & 4),
+                                    blocked_10s=bool(flags & 8))
+    if result['event']:
+        result['event']['merge'] = bool(flags & 2)
+    return result
 
 
 def trigger_status(domain, event, room):
@@ -371,7 +411,7 @@ class Response:
                                         'registered': bool(flags & 2), 'error': 'Domain change failed; refresh status' if flags & 4 else None,
                                         'bridge_running': bool(flags & 8)}
                         if len(self.data) > end:
-                            decode = read_trigger_status if self.data[end] == 0xA2 else read_sources
+                            decode = {0xA2: read_trigger_status, 0xA3: read_event_status}.get(self.data[end], read_sources)
                             robot_domain.update(decode(self.data[end:]))
                             # Slot zero already denotes no active source. Preserve
                             # the existing status layout and the radio byte budget.

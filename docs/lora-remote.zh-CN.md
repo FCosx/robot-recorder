@@ -1,6 +1,6 @@
 # SNAP · LoRa 远程控制
 
-[English](lora-remote.md) | **简体中文** · v0.19.1
+[English](lora-remote.md) | **简体中文** · v0.19.2
 
 先按[录制器手册](user-manual.zh-CN.md)完成机器人安装。无线电只传命令与状态，传感器数据走以太网，录制包保存在树莓派。操作电脑需要 Linux、Python 3、OpenSSL 和配套 USB 无线电，无需 ROS 或树莓派 IP 地址。
 
@@ -10,7 +10,7 @@
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.19.1/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.2/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -35,13 +35,12 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 
 ## 事件监测
 
-在 [SNAP Local](user-manual.zh-CN.md#event-recorder) 设置时长、启动和停止监测。LoRa 只显示事件状态，监测期间禁用普通录制按钮。
+1. 选择 **Event Recorder** 和需要缓存的话题。触发前可选 2、3、5、10 秒，触发后可选 5、10、15、20 秒。默认前 5 秒、后 10 秒。
+2. 点击 **Start monitoring**，等到 **Ready for a trigger**。此时数据缓存在树莓派内存中。等待机器人上的 [YAML 规则](trigger-integration.zh-CN.md)触发，或点一次 **Trigger now**。手动触发以指令到达树莓派的时间为准。
+3. 默认开启 **Merge overlapping triggers**。录制中再次触发或点击 **Extend event** 会延长同一事件包。关闭合并后，录制中的新触发不会排队。
+4. 在任一界面点击 **Stop monitoring**，等待树莓派回到空闲。需要调整时长时，先停止再重新启动。点击 **Refresh recordings** 核对保存结果。
 
-- **Auto trigger · 1 rule ready** 表示机器人有一条 [YAML 规则](trigger-integration.zh-CN.md)就绪。此时树莓派可能还没有开始缓存。
-- **Filling buffer…** 表示正在填充前窗。看到 **Ready for a trigger** 和前后时长后，才有完整前窗。
-- **Recording event** 表示正在录制。保存结果和触发原因请在本地页核对。
-
-两端更新到 v0.19.1 后可显示详细状态。旧版树莓派仍显示基本监测状态。机器人离线时，不显示过期的规则提示。
+监测和普通录制不能同时运行。无线电断开后树莓派继续监测，恢复连接后先核对状态。远程控制事件录制需要树莓派和 LoRa 电脑都更新到 v0.19.2 或更高版本。旧版可用 [SNAP Local](user-manual.zh-CN.md#event-recorder) 操作。
 
 ## 常见问题
 

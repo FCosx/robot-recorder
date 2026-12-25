@@ -16,11 +16,13 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import EVENT_STATUS_REQUEST, event_options, TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
 FRESH_SECONDS = 15
+EVENT_ACTIONS = {Op.EVENT_START: 'start monitoring', Op.EVENT_STOP: 'stop monitoring',
+                 Op.EVENT_TRIGGER: 'trigger'}
 
 # Recorder.event_command reserves this name for the session, never for a bag.
 # Every reply (including metadata chunks) carries it, even on older agents.
@@ -150,21 +152,34 @@ class Remote:
             # Catalog chunks can refresh the radio age without updating the
             # event phase. Never carry readiness across sessions or reconnects.
             domain = dict(self.robot_domain) if self.robot_domain else None
+            controls = domain.pop('event_controls', None) if domain else None
+            current = (online and self.synchronized and self.telemetry_at is not None
+                       and time.monotonic() - self.telemetry_at <= 6 and self.segment_sample
+                       and self.segment_sample[:2] == (self.latest.boot, self.latest.recording))
             if domain and 'trigger' in domain:
                 phase = domain.pop('event', None)
-                if (not online or not self.synchronized or self.telemetry_at is None
-                        or time.monotonic() - self.telemetry_at > 6
-                        or not self.segment_sample or self.segment_sample[:2] != (self.latest.boot, self.latest.recording)
-                        or data.get('robot_link') != 'connected'):
+                if not current or data.get('robot_link') != 'connected':
                     domain.pop('trigger', None)
-                elif event and phase:
+                if current and event and phase and (controls or data.get('robot_link') == 'connected'):
                     data['event'] = phase
             data["robot_domain"] = domain
             data["robot_ready"] = self._robot_ready(self.robot_domain, data)
+            # Keep stop available when the robot disconnects but the Pi still
+            # answers. Do not permit a stale browser tab to target a new session.
+            phase = data.get('event') or {}
+            capable = bool(controls and controls.get('available'))
+            usable = bool(capable and current and not self.pending and not self.needs_refresh)
+            active = event in ('monitoring', 'event_recording') and phase.get('state') != 'DRAINING'
+            can_fire = (phase.get('state') == 'READY' or
+                        (phase.get('state') == 'CAPTURING' and phase.get('merge')))
             completed_age = None if self.completed_at is None else max(0, time.monotonic() - self.completed_at)
             return {
                 "radio_connected": online, "age_seconds": age,
                 "synchronized": self.synchronized,
+                "event_controls": controls, "event_fresh": usable,
+                "event_session": self.latest.recording.hex() if event and current else None,
+                "can_event_stop": bool(usable and active),
+                "can_event_trigger": bool(usable and active and data['robot_ready'] and can_fire),
                 "status": data, "pending": self.pending, "last_command": self.command,
                 "error": self.error, "poll_seconds": self.poll_seconds,
                 "fresh_seconds": FRESH_SECONDS,
@@ -207,13 +222,40 @@ class Remote:
                             and data["state"] in ("starting", "recording"),
             }
 
-    def submit(self, op, selected=None, revision=None, size=None, duration=None):
+    def submit_event(self, op, body):
+        with self.lock:
+            s = self.status()
+            if not s['event_fresh']:
+                raise ValueError('Wait for current Event Recorder status')
+            if op == Op.EVENT_START:
+                before = body.get('before')
+                options = event_options(before, body.get('after'), body.get('merge'))
+                controls = s['event_controls']
+                if controls['blocked'] or (before == 10 and controls['blocked_10s']):
+                    raise ValueError(RESULT_TEXT[Result.EVENT_LIMIT])
+                return self.submit(op, body.get('indices'), body.get('revision'), options=options)
+            if not s['event_session'] or body.get('session') != s['event_session']:
+                raise ValueError('Monitoring session changed. Check the current status.')
+            if op == Op.EVENT_STOP and s['can_event_stop']:
+                data = b''
+            elif op == Op.EVENT_TRIGGER and s['can_event_trigger']:
+                extend = s['status']['event']['state'] == 'CAPTURING'
+                if body.get('extend') is not extend:
+                    raise ValueError('Event state changed. Check the current status.')
+                data = bytes((int(extend),))
+            else:
+                raise ValueError('Wait for monitoring to be ready')
+            self.pending = EVENT_ACTIONS[op]
+            self.queue.put_nowait((op, self.latest, data))
+
+    def submit(self, op, selected=None, revision=None, size=None, duration=None, *, options=None):
         with self.lock:
             status = self.status()
-            if not status["can_start" if op in (Op.START, Op.START_SELECTED) else "can_stop"]:
+            start = op in (Op.START, Op.START_SELECTED, Op.EVENT_START)
+            if not status["can_start" if start else "can_stop"]:
                 raise ValueError("Wait for fresh status and any pending command before acting")
             data = b""
-            if op == Op.START_SELECTED:
+            if op in (Op.START_SELECTED, Op.EVENT_START):
                 if (self.catalog_revision == ZERO or revision != self.catalog_revision.hex()
                         or self.topic_transfer is not None
                         or not isinstance(selected, list) or not selected
@@ -221,6 +263,11 @@ class Remote:
                     raise ValueError("Refresh topics and select at least one topic before starting")
                 mask = sum(1 << index for index in set(selected))
                 data = self.catalog_revision + mask.to_bytes(13, "big")
+                if op == Op.EVENT_START:
+                    if not status['event_fresh'] or not options or any(
+                            self.catalog[i].startswith('/snap/event_recorder/') for i in selected):
+                        raise ValueError('Choose data topics for monitoring')
+                    data += options
                 size, duration = split_limits(size, duration)
                 if size or duration:
                     if not status["splitting_supported"]:
@@ -228,7 +275,7 @@ class Remote:
                     data += SPLIT_LIMITS.pack(size, duration)
             self.bandwidth_enabled = False
             self.bandwidth_transfer = None
-            self.pending = "start" if op in (Op.START, Op.START_SELECTED) else "stop"
+            self.pending = EVENT_ACTIONS.get(op, "start" if start else "stop")
             self.queue.put_nowait((op, self.latest, data))
 
     def set_robot_domain(self, domain, revision):
@@ -609,13 +656,15 @@ class Remote:
             self.completed_at = None
         if response.op == Op.SYNC:
             self.telemetry_at = None
-            self.status_request = TRIGGER_STATUS_REQUEST
+            self.status_request = EVENT_STATUS_REQUEST
         if response.op == Op.STATUS:
             telemetry = response.as_dict()
             self.cloud = telemetry.get('cloud')
             domain = telemetry.get('robot_domain')
             self.telemetry_at = time.monotonic()
-            if domain is None and self.status_request == TRIGGER_STATUS_REQUEST:
+            if domain is None and self.status_request == EVENT_STATUS_REQUEST:
+                self.status_request = TRIGGER_STATUS_REQUEST
+            elif domain is None and self.status_request == TRIGGER_STATUS_REQUEST:
                 self.status_request = SOURCE_STATUS_REQUEST
             elif domain is None and self.status_request == SOURCE_STATUS_REQUEST:
                 self.status_request = UPLINK_STATUS_REQUEST
@@ -744,6 +793,9 @@ class Remote:
                     elif op not in (Op.STATUS, Op.SYNC):
                         result = response.result if response else Result.UNKNOWN
                         action = "domain" if op == Op.ROBOT_DOMAIN else "cloud-stop" if op == Op.UPLOAD_STOP else "cloud" if op == Op.UPLOAD_MODE else "upload" if op == Op.UPLOAD else "delete" if op == Op.DELETE else "start" if op in (Op.START, Op.START_SELECTED) else "stop"
+                        if op in EVENT_ACTIONS:
+                            action = EVENT_ACTIONS[op]
+                            self.telemetry_at = None  # require a new phase before another click
                         if op == Op.ROBOT_SOURCE:
                             action = 'source'
                             self.needs_refresh = True
@@ -793,6 +845,9 @@ def make_handler(remote, port):
     html = (Path(__file__).parent / "remote.html").read_text().replace("__CONTROL_TOKEN__", token).encode()
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
+    event_routes = {'/api/event/start': Op.EVENT_START, '/api/event/stop': Op.EVENT_STOP,
+                    '/api/event/trigger': Op.EVENT_TRIGGER}
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -832,7 +887,7 @@ def make_handler(remote, port):
             if (not self.valid_host() or self.headers.get("X-LoRa-Control") != token
                     or (origin is not None and origin != "http://" + self.headers.get("Host", ""))):
                 return self.reply(403, {"error": "Open the local control page before sending commands"})
-            if self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/check-copy", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
+            if self.path not in event_routes and self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/check-copy", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
                 return self.reply(404, {"error": "Unknown endpoint"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -841,7 +896,9 @@ def make_handler(remote, port):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError("Expected an object")
-                if self.path == '/api/robot-source':
+                if self.path in event_routes:
+                    remote.submit_event(event_routes[self.path], body)
+                elif self.path == '/api/robot-source':
                     remote.select_robot(body.get('slot'), body.get('revision'))
                 elif self.path == '/api/robot-domain':
                     remote.set_robot_domain(body.get('domain'), body.get('revision'))

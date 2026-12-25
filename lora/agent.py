@@ -20,6 +20,7 @@ from .common import SerialLink
 from .protocol import (
     ROBOT_DOMAIN, DOMAIN_COMMAND, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, CLOUD_UPLINKS,
     SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST, source_status, trigger_status,
+    EVENT_STATUS_REQUEST, event_options, event_status,
     CLOUD_TELEMETRY, CLOUD_PHASES, CLOUD_REACH, CATALOG_REQUEST, CATALOG_RESPONSE, COMMAND_LIFETIME, MAX_PAYLOAD, RESPONSE,
     RECORDING_NAME, SPLIT_LIMITS, STATUS_TELEMETRY, SYNC_RESPONSE, UNKNOWN32, UNKNOWN64, ZERO, Op, Request, Response, Result, State, recording_token, split_limits,
 )
@@ -74,6 +75,9 @@ class RecorderAPI:
         if size or duration:
             body.update(max_bag_size_mib=size, max_bag_duration_seconds=duration)
         return self.request("/api/start", body, timeout=5)
+
+    def event(self, command, body):
+        return self.request('/api/event/' + command, body, timeout=12 if command == 'start' else 5)
 
     def robot_domain(self, domain, revision):
         return self.request("/api/robot-domain", {"domain": domain, "revision": revision}, timeout=5)
@@ -306,7 +310,7 @@ class Agent:
         if not self.fresh(request):
             return Result.EXPIRED
         status = self.api.status()
-        if request.op in (Op.START, Op.START_SELECTED):
+        if request.op in (Op.START, Op.START_SELECTED, Op.EVENT_START):
             size, duration = 0, 0
             if status["state"] == "stopping":
                 return Result.BUSY
@@ -321,15 +325,27 @@ class Agent:
                 return Result.LOW_STORAGE
             if request.recording != recording_token(status.get("name")):
                 return Result.CHANGED_RECORDING
-            if request.op == Op.START_SELECTED:
-                if len(request.data) not in (21, 21 + SPLIT_LIMITS.size):
+            if request.op in (Op.START_SELECTED, Op.EVENT_START):
+                if request.op == Op.EVENT_START:
+                    if not status.get('event_available'):
+                        return Result.EVENT_UNAVAILABLE
+                    if len(request.data) != 24 or request.data[-1] > 1:
+                        return Result.EVENT_INVALID
+                    before, after, merge = request.data[21], request.data[22], bool(request.data[23])
+                    try:
+                        event_options(before, after, merge)
+                    except ValueError:
+                        return Result.EVENT_INVALID
+                    if status.get('event_retry_blocked') or (before == 10 and status.get('event_retry_blocked_10s')):
+                        return Result.EVENT_LIMIT
+                elif len(request.data) not in (21, 21 + SPLIT_LIMITS.size):
                     return Result.INVALID_SPLIT
                 if (self.catalog is None
                         or request.data[:8] != self.catalog["revision"]
                         or self.clock() - self.catalog["created"] > 3600
                         or self.catalog.get("robot_revision") != (status.get("robot_domain") or {}).get("revision")):
                     return Result.CATALOG_CHANGED
-                if len(request.data) > 21:
+                if request.op == Op.START_SELECTED and len(request.data) > 21:
                     try:
                         size, duration = split_limits(*SPLIT_LIMITS.unpack(request.data[21:]))
                     except ValueError:
@@ -348,7 +364,12 @@ class Agent:
             if not self.fresh(request):
                 return Result.EXPIRED
             robot_revision = (status.get("robot_domain") or {}).get("revision")
-            if robot_revision is not None:
+            if request.op == Op.EVENT_START:
+                if any(t.startswith('/snap/event_recorder/') for t in topics):
+                    return Result.INVALID_TOPICS
+                self.api.event('start', dict(topics=topics, robot_revision=robot_revision,
+                                             before=before, after=after, merge=merge))
+            elif robot_revision is not None:
                 self.api.start(topics, size, duration, robot_revision=robot_revision)
             elif size or duration:
                 self.api.start(topics, size, duration)
@@ -378,7 +399,30 @@ class Agent:
                 self.api.robot_domain(domain, revision)
             except APIRejected:
                 return Result.DOMAIN_UNAVAILABLE
+        elif request.op in (Op.EVENT_TRIGGER, Op.EVENT_STOP):
+            # Bind to the session the operator saw, then let the recorder
+            # atomically check that session again under its recording lock.
+            event = status.get('event') or {}
+            token = event.get('session')
+            if (not token or status.get('state') != 'recording' or event.get('closing')
+                    or status.get('name') != 'event-monitor-' + token
+                    or request.recording != recording_token(status['name'])):
+                return Result.EVENT_CHANGED
+            if request.op == Op.EVENT_TRIGGER:
+                # Never reinterpret an old Extend click as a new event.
+                extend = request.data == bytes((1,))
+                if (request.data not in (bytes((0,)), bytes((1,))) or not status.get('robot_ready')
+                        or event.get('state') != ('CAPTURING' if extend else 'READY')
+                        or (extend and not event.get('merge'))):
+                    return Result.EVENT_CHANGED
+            elif request.data:
+                return Result.EVENT_INVALID
+            if not self.fresh(request):
+                return Result.EXPIRED
+            self.api.event('stop' if request.op == Op.EVENT_STOP else 'trigger', {'session': token})
         elif request.op == Op.STOP:
+            if status.get('event'):
+                return Result.CHANGED_RECORDING
             if status["state"] == "idle":
                 return Result.ALREADY_IDLE
             if request.recording != recording_token(status.get("name")):
@@ -449,22 +493,24 @@ class Agent:
         segment_data = STATUS_TELEMETRY.pack(segments if type(segments) is int and 0 <= segments < 65535 else 65535, link) if request.op == Op.STATUS else b""
         cloud = status.get('cloud')
         if request.op == Op.STATUS and isinstance(cloud, dict):
-            uplink = cloud.get('uplink') if request.data in (UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST) else None
+            uplink = cloud.get('uplink') if request.data in (UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST, EVENT_STATUS_REQUEST) else None
             path_bits = CLOUD_UPLINKS.index(uplink) << 3 if uplink in CLOUD_UPLINKS else 0
             segment_data += CLOUD_TELEMETRY.pack(int(bool(cloud.get('configured'))) | (int(cloud.get('mode') == 'automatic') << 1)
                             | (int(bool(cloud.get('queued'))) << 2) | path_bits,
                             CLOUD_REACH.index(cloud.get('reachable', 'unknown')),
                             CLOUD_PHASES.index(cloud.get('state', 'idle')),
                             min(100, max(0, int(cloud.get('progress', 0)))), recording_token(cloud.get('name')), cloud.get('revision', 0))
-        if request.op == Op.STATUS and request.data in (DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST) and isinstance(status.get('robot_domain'), dict):
+        if request.op == Op.STATUS and request.data in (DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST, EVENT_STATUS_REQUEST) and isinstance(status.get('robot_domain'), dict):
             domain = status['robot_domain']
             if not isinstance(cloud, dict):
                 segment_data += CLOUD_TELEMETRY.pack(0, 3, 0, 0, ZERO, 0)
             flags_domain = int(bool(domain.get('connected'))) | (int(bool(domain.get('registered'))) << 1) | (int(bool(domain.get('error'))) << 2) | (int(bool(domain.get('bridge_running'))) << 3)
             segment_data += ROBOT_DOMAIN.pack(domain.get('domain', 0), domain['pending'] if domain.get('pending') is not None else 255, domain.get('revision', 0), flags_domain)
-            if request.data in (SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST):
+            if request.data in (SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST, EVENT_STATUS_REQUEST):
                 room = MAX_PAYLOAD - RESPONSE.size - 1 - min(48, len(status.get('name') or '')) - len(segment_data)
-                if request.data == TRIGGER_STATUS_REQUEST:
+                if request.data == EVENT_STATUS_REQUEST:
+                    segment_data += event_status(status, room)
+                elif request.data == TRIGGER_STATUS_REQUEST:
                     segment_data += trigger_status(domain, status.get('event'), room)
                 else:
                     segment_data += source_status(domain, room)

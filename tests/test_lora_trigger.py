@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from lora.agent import Agent, Journal
-from lora.protocol import (MAX_FRAME, Op, Request, Response, SOURCE_STATUS_REQUEST,
+from lora.protocol import (EVENT_STATUS_REQUEST, MAX_FRAME, Op, Request, Response, Result, SOURCE_STATUS_REQUEST,
                            TRIGGER_STATUS_REQUEST, UPLINK_STATUS_REQUEST, read_trigger_status)
 from lora.remote import Remote
 
@@ -67,6 +67,8 @@ class TriggerTelemetryTest(unittest.TestCase):
 
     def test_legacy_and_malformed(self):
         self.remote.accept_snapshot(self.agent.handle(Request(Op.SYNC, 1, data=bytes(16))))
+        self.assertEqual(self.remote.status_request,EVENT_STATUS_REQUEST)
+        self.poll(b'')
         self.assertEqual(self.remote.status_request,TRIGGER_STATUS_REQUEST)
         self.poll(b'')
         self.assertEqual(self.remote.status_request,SOURCE_STATUS_REQUEST)
@@ -79,3 +81,85 @@ class TriggerTelemetryTest(unittest.TestCase):
         for raw in (bytes([162]),bytes([162,3,1,0,0,1,0]),bytes([162,255,1,1,0,1,0])):
             with self.assertRaises(ValueError):
                 read_trigger_status(raw)
+
+    def prepare_controls(self):
+        self.status.update(event_available=True, can_start=True, robot_ready=True)
+        self.poll(EVENT_STATUS_REQUEST)
+        self.remote.catalog = ['/arm/robot_status', '/arm/joint_positions', '/snap/event_recorder/trigger']
+        self.remote.catalog_revision = b'abcd1234'
+        self.agent.catalog = dict(topics=self.remote.catalog, revision=self.remote.catalog_revision,
+                                  created=self.agent.clock(), robot_revision=54)
+        return dict(indices=[1], revision=self.remote.catalog_revision.hex(), before=5, after=10, merge=True)
+
+    def queued(self, number):
+        op, snapshot, data = self.remote.queue.get_nowait()
+        self.remote.pending = None
+        req = Request(op, number, snapshot.tick, snapshot.boot, snapshot.recording, data)
+        return Request.decode(req.encode(bytes(32)), bytes(32))
+
+    def test_event_windows_and_duplicate_delivery(self):
+        body = self.prepare_controls()
+        for before in (2, 3, 5, 10):
+            for after in (5, 10, 15, 20):
+                for merge in (False, True):
+                    body.update(before=before, after=after, merge=merge)
+                    self.remote.submit_event(Op.EVENT_START, body)
+                    req = self.queued(100 * before + 2 * after + int(merge))
+                    self.assertEqual(self.agent.handle(req).result, Result.ACCEPTED)
+                    self.assertEqual(self.agent.handle(req).result, Result.ACCEPTED)
+                    self.agent.api.event.assert_called_once_with('start', dict(
+                        topics=['/arm/joint_positions'], robot_revision=54, before=before, after=after, merge=merge))
+                    self.agent.api.event.reset_mock()
+
+    def test_event_rejections(self):
+        body = self.prepare_controls()
+        for change in (dict(indices=[2]), dict(before=8), dict(after=7), dict(merge=1), dict(indices=[])):
+            with self.assertRaises(ValueError):
+                self.remote.submit_event(Op.EVENT_START, {**body, **change})
+        self.status.update(event_retry_blocked_10s=True)
+        self.poll(EVENT_STATUS_REQUEST)
+        with self.assertRaises(ValueError):
+            self.remote.submit_event(Op.EVENT_START, {**body, 'before': 10})
+        self.remote.submit_event(Op.EVENT_START, body)
+        self.robot['revision'] += 1
+        self.assertEqual(self.agent.handle(self.queued(2)).result, Result.CATALOG_CHANGED)
+        self.poll(TRIGGER_STATUS_REQUEST)
+        self.assertFalse(self.remote.status()['event_fresh'])
+        self.agent.api.event.assert_not_called()
+
+    def test_local_session_stop_and_trigger_guards(self):
+        self.prepare_controls()
+        token = 'a' * 24
+        self.status.update(name='event-monitor-' + token, state='recording',
+                           event=dict(session=token, state='READY', before=5, after=10, merge=True))
+        d = self.poll(EVENT_STATUS_REQUEST)
+        self.assertFalse(d['can_start'] or d['can_stop'])
+        body = dict(session=d['event_session'], extend=False)
+        self.remote.submit_event(Op.EVENT_TRIGGER, body)
+        self.assertEqual(self.agent.handle(self.queued(2)).result, Result.ACCEPTED)
+        self.agent.api.event.assert_called_once_with('trigger', {'session': token})
+        self.status['event']['state'] = 'CAPTURING'
+        self.status.update(bag_bytes=0)
+        self.poll(EVENT_STATUS_REQUEST)
+        with self.assertRaises(ValueError):
+            self.remote.submit_event(Op.EVENT_TRIGGER, body)
+        self.remote.submit_event(Op.EVENT_TRIGGER, {**body, 'extend': True})
+        self.status['event']['state'] = 'READY'
+        self.assertEqual(self.agent.handle(self.queued(3)).result, Result.EVENT_CHANGED)
+        self.status.update(robot_link='lost', robot_ready=False)
+        self.robot['connected'] = False
+        d = self.poll(EVENT_STATUS_REQUEST)
+        self.assertFalse(d['can_event_trigger'])
+        self.assertTrue(d['can_event_stop'])
+        self.remote.submit_event(Op.EVENT_STOP, body)
+        delayed = self.queued(4)
+        self.status.update(name='event-monitor-' + 'b'*24)
+        self.status['event']['session'] = 'b'*24
+        self.assertEqual(self.agent.handle(delayed).result, Result.EVENT_CHANGED)
+        current = self.poll(EVENT_STATUS_REQUEST)
+        with self.assertRaises(ValueError):
+            self.remote.submit_event(Op.EVENT_STOP, body)
+        self.remote.submit_event(Op.EVENT_STOP, dict(session=current['event_session']))
+        self.assertEqual(self.agent.handle(self.queued(5)).result, Result.ACCEPTED)
+        self.agent.api.event.assert_called_with('stop', {'session': 'b'*24})
+        self.assertEqual(self.agent.api.event.call_count, 2)
