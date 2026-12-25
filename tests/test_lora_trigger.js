@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'), vm=require('node:vm');
+const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lora/remote.html'),'utf8');
+const badge={},ctx={$:()=>badge};
+vm.runInNewContext(html.slice(html.indexOf('function renderTriggerState'),html.indexOf('class CommandFeedback')),ctx);
+const robot={connected:true,bridge_running:true,trigger:{state:'ready',total:1,ready:1}};
+ctx.renderTriggerState(robot);
+assert.equal(badge.textContent,'Auto trigger · 1 rule ready');
+ctx.renderTriggerState({...robot,switching:true});
+assert.ok(badge.hidden);
+ctx.renderTriggerState({...robot,trigger:{state:'invalid'}});
+assert.match(badge.textContent,/Check YAML/);
+const view=state=>ctx.statusPresentation({radio_connected:true,synchronized:true,status:{state:'monitoring',event:{state,before:10,after:10}}});
+assert.equal(view('WARMING').title,'Filling buffer…');
+assert.equal(view('READY').title,'Ready for a trigger');
+assert.match(view('READY').detail,/10 s before · 10 s after/);
+assert.equal(view('COOLDOWN').title,'Trigger cooldown');

@@ -39,8 +39,8 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [automatic YAML triggers](docs/trigger-integration.md). Use **Trigger now** to try it without code.
 4. Optional extras include [LoRa remote control](docs/lora-remote.md) without an IP connection to the Pi and [cloud upload and playback](docs/user-manual.md#cloud-library).
 
-## Upgrading to v0.19.0
+## Upgrading to v0.19.1
 
-Update the [Pi executable and page](docs/recorder-executable.md) and rerun step 3 of the manual while idle. Edit the [YAML rules](docs/trigger-integration.md) on the robot. The listener reloads saved changes. Normal capture, manual triggers and existing LoRa clients remain compatible. Stop any previous sender for the same alarm first.
+Update the [prepared Pi](docs/recorder-executable.md) and the [LoRa laptop](docs/lora-remote.md) for rule status and the event window. A v0.19.0 robot bridge needs no update. For older bridges, rerun step 3 while idle and configure [YAML triggers](docs/trigger-integration.md).
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.1) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

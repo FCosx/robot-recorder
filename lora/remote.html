@@ -258,6 +258,12 @@
       .storage-label { font-size:.78rem; }
     }
   </style>
+  <style data-lora="event-status">
+    .trigger-state { display:flex; gap:7px; align-items:center; font-size:.86rem; font-weight:550; color:var(--muted); margin-top:6px; }
+    .trigger-state::before { content:""; background:currentColor; width:8px; height:8px; border-radius:50%; flex:none; }
+    .trigger-state.ready { color:var(--accent); }
+    .trigger-state.warn { color:var(--amber); }
+  </style>
 </head>
 <body>
   <header>
@@ -304,6 +310,7 @@
           <strong id="state">Connecting to recorder…</strong>
           <span id="name">Waiting for recorder status.</span>
         </div>
+        <p class="trigger-state" id="trigger-state" role="status" hidden></p>
         <p id="robot-link-warning" class="connection-warning" role="status" hidden></p>
         <div id="timer" class="recording-timer" role="timer" hidden>
           <div class="timer-heading">
@@ -401,12 +408,45 @@ function recordedRate(messages, seconds) {
  const rate=messages/seconds;
  return rate>0&&rate<.001?rate.toPrecision(2):Number(rate.toFixed(rate>=10?1:rate>=1?2:3)).toLocaleString();
 }
+    function renderTriggerState(robot) {
+      const badge = $('trigger-state');
+      if (!badge) return;
+      const info = robot?.connected && robot.bridge_running && !robot.switching &&
+        robot.pending == null && !robot.selection_required ? robot.trigger : null;
+      const n = info?.total || 0;
+      const states = {
+        manual: ['Manual trigger only', ''],
+        ready: [n === 1 ? 'Auto trigger · 1 rule ready' : 'Auto trigger · ' + n + ' rules ready', 'ready'],
+        waiting: [info?.ready ? 'Auto trigger · ' + info.ready + ' of ' + n + ' rules ready'
+                              : 'Auto trigger · Waiting for data', 'warn'],
+        latched: ['Auto trigger · Waiting for alarm to clear', 'warn'],
+        invalid: ['Auto trigger off · Check YAML', 'warn'],
+        conflict: ['Auto trigger off · Another listener is running', 'warn'],
+        offline: ['Auto trigger unavailable', 'warn']
+      };
+      const value = info && states[info.state];
+      badge.hidden = !value;
+      const label = value?.[0] || '';
+      if (badge.textContent !== label) badge.textContent = label;
+      badge.className = 'trigger-state ' + (value?.[1] || '');
+    }
 function statusPresentation(d){
  const s=d.status;
  if(!d.radio_connected)return {kind:'offline',title:d.age_seconds==null?'Connecting to recorder…':'Recorder status outdated',detail:d.error||'Waiting for a fresh recorder reply.'};
  if(d.synchronized===false)return {kind:'offline',title:'Synchronizing with recorder',detail:'Wait for radio synchronization before sending a command.'};
+ const e=s.event;
+ const windowText=e?.before&&e?.after?e.before+' s before · '+e.after+' s after':'Manage in SNAP Local.';
+ if(s.state==='monitoring'&&e){
+   const phase={
+    WARMING:['blocked','Filling buffer…'],WAITING:['blocked','Waiting for topic data'],
+    READY:['ready','Ready for a trigger'],COOLDOWN:['stopping','Trigger cooldown'],
+    DRAINING:['stopping','Stopping event monitoring…']
+   }[e.state];
+   if(phase&&s.robot_ready!==false)return {kind:phase[0],title:phase[1],detail:windowText};
+ }
  if(s.state==='monitoring')return {kind:'ready',title:'Event monitoring',detail:'Manage in SNAP Local.'};
- if(s.state==='event_recording')return {kind:'recording',title:'Recording event',detail:'Manage in SNAP Local.'};
+ if(s.state==='event_recording'&&e?.state==='FINALIZING')return {kind:'stopping',title:'Finishing event…',detail:windowText};
+ if(s.state==='event_recording')return {kind:'recording',title:'Recording event',detail:windowText};
  if(s.state==='event_stopping')return {kind:'stopping',title:'Stopping event monitoring…',detail:''};
  if(d.pending==='start'&&s.state==='idle')return {kind:'recording',title:'Preparing to record',detail:'Start sent · waiting for recorder acknowledgment.'};
  if(d.pending==='stop'&&['starting','recording'].includes(s.state))return {kind:'stopping',title:'Stopping recording…',detail:'Stop sent · waiting for recorder acknowledgment.'};
@@ -675,6 +715,8 @@ function render(d){
  feedback.observe(d);recordingTimer.update(d);if(stopRequestActive)recordingTimer.pause();updateTimer();lastStatus=d;
  const s=d.status,live=d.radio_connected;
  $('link').textContent=live?'Radio connected':d.age_seconds==null?'Waiting for radio':'Radio contact lost';$('link').className='badge '+(live?'good':'bad');
+ const showRules=live&&d.synchronized&&s.robot_ready&&['idle','monitoring','event_recording'].includes(s.state);
+ renderTriggerState(showRules?s.robot_domain:null);
  const view=statusPresentation(d);$('state').textContent=view.title;$('status').className='recorder-status is-'+view.kind;$('name').textContent=view.detail;
  const linkWarning=live&&!(s.state==='idle'&&s.robot_ready===false)?robotLinkWarning(s):'';$('robot-link-warning').hidden=!linkWarning;$('robot-link-warning').textContent=linkWarning;
  $('bag').textContent=bytes(s.bag_bytes);$('free').textContent=bytes(s.free_bytes);$('total').textContent=s.total_bytes==null?'Storage unavailable':`of ${bytes(s.total_bytes)} total`;
@@ -715,6 +757,7 @@ async function refresh(){
   $('browser-error').textContent='';
   loadInitialTopics(d);
  }catch(e){
+  renderTriggerState(null);
   $('robot-link-warning').hidden=true;
   recordingTimer.pause();
   updateTimer();

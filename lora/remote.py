@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
@@ -113,6 +113,7 @@ class Remote:
         self.delete_target = None
         self.robot_domain = None
         self.status_request = UPLINK_STATUS_REQUEST
+        self.telemetry_at = None
         self.segment_sample = None
         self.completion_target = None
         self.completion_refresh_due = False
@@ -146,7 +147,19 @@ class Remote:
             if self.latest and self.segment_sample and self.segment_sample[:2] == (self.latest.boot, self.latest.recording):
                 data["segment_count"] = self.segment_sample[2]
                 data['robot_link'], data['robot_link_interrupted'] = self.segment_sample[3:]
-            data["robot_domain"] = self.robot_domain
+            # Catalog chunks can refresh the radio age without updating the
+            # event phase. Never carry readiness across sessions or reconnects.
+            domain = dict(self.robot_domain) if self.robot_domain else None
+            if domain and 'trigger' in domain:
+                phase = domain.pop('event', None)
+                if (not online or not self.synchronized or self.telemetry_at is None
+                        or time.monotonic() - self.telemetry_at > 6
+                        or not self.segment_sample or self.segment_sample[:2] != (self.latest.boot, self.latest.recording)
+                        or data.get('robot_link') != 'connected'):
+                    domain.pop('trigger', None)
+                elif event and phase:
+                    data['event'] = phase
+            data["robot_domain"] = domain
             data["robot_ready"] = self._robot_ready(self.robot_domain, data)
             completed_age = None if self.completed_at is None else max(0, time.monotonic() - self.completed_at)
             return {
@@ -595,12 +608,16 @@ class Remote:
             self.completed_recording = None
             self.completed_at = None
         if response.op == Op.SYNC:
-            self.status_request = SOURCE_STATUS_REQUEST
+            self.telemetry_at = None
+            self.status_request = TRIGGER_STATUS_REQUEST
         if response.op == Op.STATUS:
             telemetry = response.as_dict()
             self.cloud = telemetry.get('cloud')
             domain = telemetry.get('robot_domain')
-            if domain is None and self.status_request == SOURCE_STATUS_REQUEST:
+            self.telemetry_at = time.monotonic()
+            if domain is None and self.status_request == TRIGGER_STATUS_REQUEST:
+                self.status_request = SOURCE_STATUS_REQUEST
+            elif domain is None and self.status_request == SOURCE_STATUS_REQUEST:
                 self.status_request = UPLINK_STATUS_REQUEST
             elif domain is None and self.cloud and not self.cloud.get('uplink'):
                 # A pre-uplink agent only includes domain data for the v1 request.

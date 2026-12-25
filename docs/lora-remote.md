@@ -1,6 +1,6 @@
 # SNAP · LoRa remote
 
-**English** | [简体中文](lora-remote.zh-CN.md) · v0.18.1
+**English** | [简体中文](lora-remote.zh-CN.md) · v0.19.1
 
 Complete the [robot setup](user-manual.md) first. The radio carries commands and status. Sensor data travels over Ethernet and recordings stay on the Pi. The operator laptop needs Linux, Python 3, OpenSSL and a paired USB radio. No ROS installation or Pi IP address is required.
 
@@ -10,7 +10,7 @@ If updating, stop the existing controller first with `python3 -B ~/robot-recorde
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.1/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -35,7 +35,13 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 
 ## Event monitoring
 
-Start and stop monitoring in [SNAP Local](user-manual.md#event-recorder). LoRa shows **Event monitoring**, then **Recording event** during capture, then returns to monitoring. Ordinary recording controls are disabled during monitoring. Confirm trigger readiness and saved results on the Local page.
+Set the window and start or stop monitoring in [SNAP Local](user-manual.md#event-recorder). Event status is read-only on LoRa. Normal recording buttons stay disabled during monitoring.
+
+- **Auto trigger · 1 rule ready** means one [YAML rule](trigger-integration.md) is ready on the robot. The Pi may still be idle.
+- **Filling buffer…** indicates warm-up. Wait for **Ready for a trigger** and the before/after times for a full pre-trigger window.
+- **Recording event** indicates capture. Check the reason and final save result in SNAP Local.
+
+Update the Pi and remote to v0.19.1 for these details. Older Pi agents still provide basic event status. Stale rule indicators disappear when the robot disconnects.
 
 ## Troubleshooting
 

@@ -1,6 +1,6 @@
 # SNAP · LoRa 远程控制
 
-[English](lora-remote.md) | **简体中文** · v0.18.1
+[English](lora-remote.md) | **简体中文** · v0.19.1
 
 先按[录制器手册](user-manual.zh-CN.md)完成机器人安装。无线电只传命令与状态，传感器数据走以太网，录制包保存在树莓派。操作电脑需要 Linux、Python 3、OpenSSL 和配套 USB 无线电，无需 ROS 或树莓派 IP 地址。
 
@@ -10,7 +10,7 @@
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.18.1/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.1/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -35,7 +35,13 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 
 ## 事件监测
 
-请在 [SNAP Local](user-manual.zh-CN.md#event-recorder) 启动和停止事件监测。LoRa 显示 **Event monitoring**，触发录制时显示 **Recording event**，保存后恢复监测。监测期间普通录制按钮不可用。请在本地网页确认已就绪和保存结果。
+在 [SNAP Local](user-manual.zh-CN.md#event-recorder) 设置时长、启动和停止监测。LoRa 只显示事件状态，监测期间禁用普通录制按钮。
+
+- **Auto trigger · 1 rule ready** 表示机器人有一条 [YAML 规则](trigger-integration.zh-CN.md)就绪。此时树莓派可能还没有开始缓存。
+- **Filling buffer…** 表示正在填充前窗。看到 **Ready for a trigger** 和前后时长后，才有完整前窗。
+- **Recording event** 表示正在录制。保存结果和触发原因请在本地页核对。
+
+两端更新到 v0.19.1 后可显示详细状态。旧版树莓派仍显示基本监测状态。机器人离线时，不显示过期的规则提示。
 
 ## 常见问题
 

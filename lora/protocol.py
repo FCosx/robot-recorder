@@ -35,6 +35,7 @@ STATUS_TELEMETRY = struct.Struct("!HB")  # Existing count plus one link-warning 
 DOMAIN_STATUS_REQUEST = b'\x01'  # Opt in: old remotes retain their original status layout.
 UPLINK_STATUS_REQUEST = b'\x02'  # Includes domain, plus uplink in cloud flags bits 3–4.
 SOURCE_STATUS_REQUEST = b'\x03'  # Optional robot list. Earlier radios keep their exact frame layout.
+TRIGGER_STATUS_REQUEST = b'\x04'  # Opt-in rule and event telemetry.
 CLOUD_UPLINKS = (None, 'router', 'wifi')
 ROBOT_DOMAIN = struct.Struct('!BBIB')  # confirmed, pending/255, revision, state flags
 DOMAIN_COMMAND = struct.Struct('!BI')
@@ -120,6 +121,54 @@ RESULT_TEXT = {
     Result.TOO_LARGE: "Recording details are too large for the radio link",
     Result.INVALID_SPLIT: "Invalid split limits; use whole MiB/seconds or leave blank",
 }
+
+
+# A2 uses the A1 source list with four additional bytes in the same poll.
+# Byte 0 = monitor phase and rule state. Byte 3 = pre/post window indices.
+RULE_STATES = (None, 'manual', 'waiting', 'ready', 'invalid', 'conflict', 'offline', 'latched')
+EVENT_PHASES = (None, 'WARMING', 'READY', 'CAPTURING', 'FINALIZING', 'COOLDOWN',
+                'DRAINING', 'WAITING')
+PRE_WINDOWS = (None, 2, 3, 5, 10)
+POST_WINDOWS = (None, 5, 10, 15, 20)
+
+
+def trigger_status(domain, event, room):
+    info = domain.get('trigger') or {}
+    state, total, ready = info.get('state'), info.get('total', 0), info.get('ready', 0)
+    if (state not in RULE_STATES or type(ready) is not int or type(total) is not int
+            or not 0 <= ready <= total <= 32 or (state == 'ready' and not ready == total > 0)):
+        state, total, ready = None, 0, 0
+    event = event or {}
+    phase = 'DRAINING' if event.get('closing') else event.get('state')
+    if phase == 'WARMING' and any(v != 'warming_up' for v in (event.get('waiting') or {}).values()):
+        phase = 'WAITING'
+    if phase not in EVENT_PHASES:
+        phase = None
+    before, after = event.get('before'), event.get('after')
+    window = 0
+    if phase and before in PRE_WINDOWS and after in POST_WINDOWS:
+        window = PRE_WINDOWS.index(before) << 4 | POST_WINDOWS.index(after)
+    header = bytes((0xA2, EVENT_PHASES.index(phase) << 4 | RULE_STATES.index(state),
+                    total, ready, window))
+    return header + source_status(domain, room - 4)[1:]
+
+
+def read_trigger_status(data):
+    if len(data) < 7:
+        raise ValueError('Truncated trigger status')
+    flags, total, ready, window = data[1:5]
+    phase, state = flags >> 4, flags & 15
+    before, after = window >> 4, window & 15
+    if (state >= len(RULE_STATES) or phase >= len(EVENT_PHASES)
+            or before >= len(PRE_WINDOWS) or after >= len(POST_WINDOWS)
+            or not 0 <= ready <= total <= 32
+            or (RULE_STATES[state] == 'ready' and not ready == total > 0)):
+        raise ValueError('Invalid trigger status')
+    result = read_sources(bytes((0xA1,)) + data[5:])
+    result['trigger'] = dict(state=RULE_STATES[state], total=total, ready=ready) if state else None
+    result['event'] = dict(state=EVENT_PHASES[phase], before=PRE_WINDOWS[before],
+                           after=POST_WINDOWS[after]) if phase else None
+    return result
 
 
 def source_status(state, room):
@@ -322,7 +371,8 @@ class Response:
                                         'registered': bool(flags & 2), 'error': 'Domain change failed; refresh status' if flags & 4 else None,
                                         'bridge_running': bool(flags & 8)}
                         if len(self.data) > end:
-                            robot_domain.update(read_sources(self.data[end:]))
+                            decode = read_trigger_status if self.data[end] == 0xA2 else read_sources
+                            robot_domain.update(decode(self.data[end:]))
                             # Slot zero already denotes no active source. Preserve
                             # the existing status layout and the radio byte budget.
                             robot_domain['selection_required'] = (robot_domain['slot'] is None and
