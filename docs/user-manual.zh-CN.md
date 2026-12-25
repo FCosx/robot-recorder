@@ -1,6 +1,6 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.19.0
+[English](user-manual.md) | **简体中文** · v0.19.3
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
@@ -32,10 +32,10 @@ bash /tmp/install_robot_bridge.sh
 ### 4. 安装完成后打开网页
 
 - **机器人或有线电脑**　接入套装网络后打开 [192.168.1.182:8080](http://192.168.1.182:8080/)。机器人上也可从应用菜单打开 **Robot Recorder**。
-- **Wi-Fi 电脑或手机**　设备与树莓派连接同一 Wi-Fi 且允许设备互访时，使用 `http://PI_WIFI_IP:8080/`，将占位符换成树莓派的 Wi-Fi 地址。`192.168.1.182` 是有线地址。
+- **Wi-Fi 手机或电脑**　先在有线设备打开 **SNAP Local**，查看顶部 **Wi-Fi** 旁的地址和端口。点 **复制地址（Copy URL）**，或直接输入 `http://PI_WIFI_IP:8080/`，把占位符换成显示的地址。另一台设备需接入同一可信 Wi-Fi，且网络允许设备互访。本地网页无需登录。
 - **NoMachine**　远程连接机器人桌面，使用机器人上的浏览器。下载的文件会保存在机器人上。
 
-只用浏览器的电脑无需安装桥接程序。保持机器人到树莓派的有线连接，本地录制无需互联网。
+点页首的 **中文 / EN** 切换语言，Local 和云端分别记住选择。只用浏览器的电脑无需安装桥接程序。保持机器人到树莓派的有线连接，本地录制无需互联网。
 
 ## 普通录制
 
@@ -43,7 +43,7 @@ bash /tmp/install_robot_bridge.sh
 2. 核对 **Robot ROS domain**。如有需要，空闲时填入发布程序所在的域并点 **Apply domain**。每台机器人分别保存，树莓派接收域固定为 1。
 3. 点 **Refresh topics** 更新带宽估计，勾选话题。可在 **Split MCAP files** 设置分段大小或时间，两项都留空则录成一个文件。
 4. 在 **Normal recording** 下点 **Begin recording**。若提示话题缺失，请先核对发布程序。收到首帧后计时才开始，确认所有选中话题都已收到数据。结束时点 **Stop recording**，等待文件保存完成。
-5. 在 **Recordings** 中点 **View topics** 查看数量和频率，或点 **Download** 将 TAR 下载到浏览器所在设备。**Delete** 会永久删除本地副本。
+5. 在 **Recordings** 中点 **View topics** 查看数量和频率，或点 **Download** 将 TAR 下载到浏览器所在设备。点 **批量删除（Batch delete）** 可勾选本页多个包。确认前核对云端副本状态，本地删除不可恢复。
 
 **机器人断连时**，树莓派检测到失联后会禁止新录制，重连后自动更新话题列表。正在录制的任务锁定原机器人，仍可停止。断连期间未收到的数据无法补录，使用录制包前请查看警告。
 
@@ -80,7 +80,7 @@ ssh -tt recorder@192.168.1.182 'sudo poweroff'
 - 在 **Recordings** 查看 **Cloud connected** 和当前线路。树莓派优先用路由器，路由器无互联网时可改用已连接的 Wi-Fi，机器人仍走有线网络。
 - 默认 **Manual upload**。在已完成的录制上点 **Upload to cloud**。确认开启 **Automatic upload** 后，空闲时也会上传以前的待传包。**Stop uploads** 停止任务并回到手动模式，**Resume upload** 可继续。
 - 树莓派无损压缩，录制优先。删除本地包前，先确认 **In cloud**。**Previously uploaded** 仅代表曾上传。**In cloud trash** 请先从回收站恢复。**Removed from cloud** 可手动点 **Re-upload**。
-- 使用维护者私下提供的账号登录 [SNAP 云端](https://154.8.234.96/)。按日期或标签筛选，点 **Preview** 预览单个话题或同步回放最多四个话题。拖动时间轴查看事件，录制菜单可编辑标签。如有 **Quick Summary**，可按需生成摘要草稿，请结合回放核实。
+- 使用维护者私下提供的账号登录 [SNAP 云端](https://154.8.234.96/)。按日期或标签筛选，点 **Preview** 后自行勾选 1 至 4 个话题，默认不选。管理员可用 **批量删除** 把录制包移入 **回收站**，需要时可恢复。拖动时间轴查看事件，录制菜单可编辑标签。如有 **Quick Summary**，可按需生成摘要草稿，请结合回放核实。
 - **Download bag** 将 TAR 下载至浏览器所在设备。解压后把 `metadata.yaml` 和它引用的全部 `.mcap` 放在一起。使用公用设备后请退出账号。
 
 ## 常见问题
@@ -90,7 +90,7 @@ ssh -tt recorder@192.168.1.182 'sudo poweroff'
 <details>
 <summary>Wi-Fi、NoMachine 或网页连接</summary>
 
-- **查 Pi Wi-Fi 地址**：在**树莓派**运行 `ip -4 -brief address show dev wlan0`，使用地址时去掉 `/24`。没有 IPv4 地址时，此方式尚不可用。访客 Wi-Fi／客户端隔离可能阻止互访；同一 Wi-Fi 不代表能访问 Pi 的有线地址。
+- **查 Wi-Fi 地址**　换网后从有线页面重新查看地址。若显示「暂无无线地址」，在树莓派运行 `ip -4 -brief address show dev wlan0`，使用地址时去掉 `/24`。没有 IPv4 地址时，此方式尚不可用。访客 Wi-Fi／客户端隔离可能阻止互访；同一 Wi-Fi 不代表能访问 Pi 的有线地址。
 - **NoMachine**：两台电脑已安装 NoMachine 后，连接**机器人桌面**，用**机器人的浏览器**打开有线网页。[NoMachine 指南](https://www.nomachine.com/support/documents/getting-started-with-nomachine)。此时下载存在机器人上；希望在自己设备预览／下载，可上传云端后用自己设备的浏览器访问。关闭 NoMachine 不会停止录制。
 - **测试连接**：在运行浏览器的电脑上执行；通过 NoMachine 时即**机器人**：
 

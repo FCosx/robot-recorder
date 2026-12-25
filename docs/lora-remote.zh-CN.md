@@ -1,6 +1,6 @@
 # SNAP · LoRa 远程控制
 
-[English](lora-remote.md) | **简体中文** · v0.19.2
+[English](lora-remote.md) | **简体中文** · v0.19.3
 
 先按[录制器手册](user-manual.zh-CN.md)完成机器人安装。无线电只传命令与状态，传感器数据走以太网，录制包保存在树莓派。操作电脑需要 Linux、Python 3、OpenSSL 和配套 USB 无线电，无需 ROS 或树莓派 IP 地址。
 
@@ -10,7 +10,7 @@
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.19.2/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.3/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -40,7 +40,7 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 3. 默认开启 **Merge overlapping triggers**。录制中再次触发或点击 **Extend event** 会延长同一事件包。关闭合并后，录制中的新触发不会排队。
 4. 在任一界面点击 **Stop monitoring**，等待树莓派回到空闲。需要调整时长时，先停止再重新启动。点击 **Refresh recordings** 核对保存结果。
 
-监测和普通录制不能同时运行。无线电断开后树莓派继续监测，恢复连接后先核对状态。远程控制事件录制需要树莓派和 LoRa 电脑都更新到 v0.19.2 或更高版本。旧版可用 [SNAP Local](user-manual.zh-CN.md#event-recorder) 操作。
+监测和普通录制不能同时运行。无线电断开后树莓派继续监测，恢复连接后先核对状态。远程控制事件录制需要树莓派和 LoRa 电脑都更新到 v0.19.3 或更高版本。旧版可用 [SNAP Local](user-manual.zh-CN.md#event-recorder) 操作。
 
 ## 常见问题
 

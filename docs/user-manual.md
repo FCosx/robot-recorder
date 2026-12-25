@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.19.0
+**English** | [简体中文](user-manual.zh-CN.md) · v0.19.3
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -32,10 +32,10 @@ Enter the robot’s sudo password if prompted. Wait for **Setup complete** and r
 ### 4. Open the recorder after setup
 
 - **Robot or wired laptop** — open [192.168.1.182:8080](http://192.168.1.182:8080/) on the bundle network. The robot also has a **Robot Recorder** menu shortcut.
-- **Wi-Fi laptop or phone** — if the Pi and device share a Wi-Fi network that allows peer access, use `http://PI_WIFI_IP:8080/` with the Pi’s Wi-Fi address. `192.168.1.182` is its wired address.
+- **Wi-Fi phone or laptop** — on the wired **SNAP Local** page, find **Wi-Fi** at the top. Choose **Copy URL** or enter `http://PI_WIFI_IP:8080/` using the displayed address and port. Connect the other device to the same trusted Wi-Fi. The network must allow devices to reach each other. The Local page has no login.
 - **NoMachine** — use the robot’s browser through its remote desktop. Downloads stay on the robot.
 
-Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.
+Use **中文 / EN** in the header to switch languages. Local and Cloud remember the choice separately. Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.
 
 ## Normal recording
 
@@ -43,7 +43,7 @@ Only the robot needs a bridge. Keep its wired link to the Pi connected. Local re
 2. Check **Robot ROS domain**. If needed, enter the publishers’ domain and choose **Apply domain** while idle. It is saved for that robot. The Pi stays on domain 1.
 3. Use **Refresh topics** for a fresh bandwidth estimate. Select topics. Optionally set a size or time limit in **Split MCAP files**. Leave both blank for one file.
 4. In **Normal recording**, select **Begin recording**. Check any missing publishers. The timer starts on the first sample. Confirm data arrives on every selected topic. Choose **Stop recording** to finish. Wait for finalization.
-5. In **Recordings**, use **View topics** for counts and rates or **Download** for a TAR file on the browser device. **Delete** permanently removes the local copy.
+5. In **Recordings**, use **View topics** for counts and rates or **Download** for a TAR file on the browser device. **Batch delete** selects recordings on this page. Check the listed cloud copies before confirming. Local deletion is permanent.
 
 **If the robot disconnects**, the Pi blocks new starts once it detects the outage. The topic list refreshes automatically after reconnection. An active recording stays on the same robot and can still be stopped. Data missed during the outage cannot be recovered. Check the recording warning before using the bag.
 
@@ -80,7 +80,7 @@ The [LoRa guide](lora-remote.md) covers control and status without an IP connect
 - In **Recordings**, check **Cloud connected** and the route. The Pi prefers the router and can fall back to connected Wi-Fi when the router has no internet. The robot link stays wired.
 - **Manual upload** is the default. Choose **Upload to cloud** for a finished bag. Confirm **Automatic upload** to also upload earlier pending bags while idle. **Stop uploads** returns to manual mode. **Resume upload** restarts pending work.
 - The Pi compresses losslessly and prioritizes recording. Before local deletion, confirm **In cloud**. **Previously uploaded** only confirms upload history. For **In cloud trash**, restore the cloud copy first. For **Removed from cloud**, choose **Re-upload** manually.
-- Sign in to [SNAP Cloud](https://154.8.234.96/) with an account supplied privately. Filter by date or tags. Use **Preview** for one topic or up to four synchronized topics. Drag the timeline to inspect an event. Edit tags via the recording menu. Where enabled, **Quick Summary** generates a draft on request. Check it against the recording.
+- Sign in to [SNAP Cloud](https://154.8.234.96/) with an account supplied privately. Filter by date or tags. Open **Preview** and select one to four topics. No topics are preselected. Administrators can use **Batch delete** to move bags to **Trash** and restore them there. Drag the timeline to inspect an event. Edit tags via the recording menu. Where enabled, **Quick Summary** generates a draft on request. Check it against the recording.
 - **Download bag** saves a TAR on the browser device. Extract it with `metadata.yaml` and all referenced `.mcap` files together. Sign out on shared devices.
 
 ## Troubleshooting
@@ -90,7 +90,7 @@ Use these sections only when needed. Commands marked **robot** run as the bridge
 <details>
 <summary>Wi-Fi, NoMachine or browser connection</summary>
 
-- **Pi Wi-Fi address**: run on the **Pi**: `ip -4 -brief address show dev wlan0`. Use the address without `/24`. No IPv4 address means this option is not ready. Guest Wi-Fi/client isolation may block device-to-device access; same Wi-Fi does not automatically route to the Pi’s wired address.
+- **Pi Wi-Fi address** — if it changes, check the wired page again. If the header shows **No Wi-Fi address**, check the connection on the **Pi** with `ip -4 -brief address show dev wlan0`. Use the address without `/24`. No IPv4 address means this option is not ready. Guest Wi-Fi/client isolation may block device-to-device access; same Wi-Fi does not automatically route to the Pi’s wired address.
 - **NoMachine**: with NoMachine installed on both computers, connect to the **robot’s desktop** and open the wired UI in the **robot’s browser**. [NoMachine guide](https://www.nomachine.com/support/documents/getting-started-with-nomachine). Downloads then stay on the robot. For preview/download on your own device, upload to cloud and open the cloud website in your own browser. Closing NoMachine does not stop recording.
 - **Connection test**: on the browser computer (the robot when using NoMachine), run:
 
