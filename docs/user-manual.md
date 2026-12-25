@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.19.3
+**English** | [简体中文](user-manual.zh-CN.md) · v0.19.4
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -32,7 +32,7 @@ Enter the robot’s sudo password if prompted. Wait for **Setup complete** and r
 ### 4. Open the recorder after setup
 
 - **Robot or wired laptop** — open [192.168.1.182:8080](http://192.168.1.182:8080/) on the bundle network. The robot also has a **Robot Recorder** menu shortcut.
-- **Wi-Fi phone or laptop** — on the wired **SNAP Local** page, find **Wi-Fi** at the top. Choose **Copy URL** or enter `http://PI_WIFI_IP:8080/` using the displayed address and port. Connect the other device to the same trusted Wi-Fi. The network must allow devices to reach each other. The Local page has no login.
+- **Wi-Fi phone or laptop** — On the wired **SNAP Local** page, find the Wi-Fi name and address beside the clock status. Join that network on your phone and tap **QR code** on the wired page to scan the link, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other. The code contains only the control URL, including its port.
 - **NoMachine** — use the robot’s browser through its remote desktop. Downloads stay on the robot.
 
 Use **中文 / EN** in the header to switch languages. Local and Cloud remember the choice separately. Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.

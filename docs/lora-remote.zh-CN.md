@@ -1,6 +1,6 @@
 # SNAP · LoRa 远程控制
 
-[English](lora-remote.md) | **简体中文** · v0.19.3
+[English](lora-remote.md) | **简体中文** · v0.19.4
 
 先按[录制器手册](user-manual.zh-CN.md)完成机器人安装。无线电只传命令与状态，传感器数据走以太网，录制包保存在树莓派。操作电脑需要 Linux、Python 3、OpenSSL 和配套 USB 无线电，无需 ROS 或树莓派 IP 地址。
 
@@ -10,7 +10,7 @@
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.19.3/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.19.4/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```

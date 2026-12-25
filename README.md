@@ -39,10 +39,10 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [automatic YAML triggers](docs/trigger-integration.md). Use **Trigger now** to try it without code.
 4. Optional extras include [LoRa remote control](docs/lora-remote.md) without an IP connection to the Pi and [cloud upload and playback](docs/user-manual.md#cloud-library).
 
-Open **SNAP Local** over Ethernet first. Choose **Copy URL** next to **Wi-Fi** in the header. Open the link on a phone or laptop on the same trusted Wi-Fi network with peer access enabled.
+On the wired **SNAP Local** page, find the Wi-Fi name and address beside the clock status. Join that network on your phone and tap **QR code** on the wired page to scan the link, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other.
 
-## Upgrading to v0.19.3
+## Upgrading to v0.19.4
 
-From v0.19.2, update the [Pi executable and Local page](docs/recorder-executable.md) together. Existing v0.19.0 robot bridges and v0.19.2 LoRa clients remain compatible.
+From v0.19.3, update the [Pi executable and Local page](docs/recorder-executable.md) together. Existing v0.19.0 robot bridges and v0.19.2 LoRa clients remain compatible.
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.3) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.4) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

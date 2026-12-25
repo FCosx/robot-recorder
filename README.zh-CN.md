@@ -39,10 +39,10 @@ flowchart LR
 3. 需要保存故障前后数据时，按[事件录制步骤](docs/user-manual.zh-CN.md#event-recorder)点击 **Trigger now** 试录。要自动触发，请按[Trigger 指南](docs/trigger-integration.zh-CN.md)设置机器人端 YAML 规则，无需编写 Python。
 4. 还可以选用 [LoRa 远程控制](docs/lora-remote.zh-CN.md)或[云端上传与回放](docs/user-manual.zh-CN.md#云端录制库)。
 
-有线打开 **SNAP Local** 后，在页首 **Wi-Fi** 旁点 **复制地址（Copy URL）**。手机或电脑接入同一可信 Wi-Fi 后可用该网址访问，网络需允许设备互访。
+在有线设备打开 **SNAP Local**，在时间同步信息旁查看 Wi-Fi 名称和地址。手机连上该 Wi-Fi 后，点击网页上的 **二维码** 并用手机扫码，也可点 **复制地址**。本地页无需登录，请使用允许设备互访的可信网络。
 
-## 升级到 v0.19.3
+## 升级到 v0.19.4
 
-从 v0.19.2 升级只需更新[树莓派程序和 Local 网页](docs/recorder-executable.zh-CN.md)。现有 v0.19.0 机器人桥接和 v0.19.2 LoRa 端可继续使用。
+从 v0.19.3 升级只需更新[树莓派程序和 Local 网页](docs/recorder-executable.zh-CN.md)。现有 v0.19.0 机器人桥接和 v0.19.2 LoRa 端可继续使用。
 
-[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.3) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)
+[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.4) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)
