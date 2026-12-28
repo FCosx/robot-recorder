@@ -41,10 +41,12 @@ flowchart LR
 
 在有线设备打开 **SNAP Local**，点击时间同步信息旁的 **Wi-Fi**，查看网络名称、地址和二维码。手机连上同一网络后扫码，或点击 **复制地址**。本地页无需登录，请使用允许设备互访的可信网络。
 
-事件录制前后均可选 5、10、15、20、30 或 40 秒。触发前 30 秒建议总带宽不超过 68 MiB/s，40 秒不超过 51 MiB/s。
+事件录制前后均可选 5、10、15、20、30 或 40 秒。触发前 30 秒建议总带宽不超过 80 MiB/s，40 秒不超过 60 MiB/s。
 
-## 升级到 v0.20.0
+## 升级到 v0.21.0
 
-同步更新[树莓派程序和 Local 网页](docs/recorder-executable.zh-CN.md)、树莓派 LoRa 服务及 [LoRa 电脑](docs/lora-remote.zh-CN.md)，即可使用新窗口。已安装的 v0.19.0 机器人桥接可保留。
+在 **SNAP Local → Event Recorder → 查看规则** 中核对话题、触发条件、复位条件和最近命中时间。空闲时可通过套装有线网络点击顶部电源图标，确认后关闭录制器。
 
-[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.20.0) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)
+更新[树莓派程序和 Local 网页](docs/recorder-executable.zh-CN.md)及 [LoRa 客户端](docs/lora-remote.zh-CN.md)。要使用域扫描和规则详情，请在机器人空闲时重新运行一次[桥接安装器](docs/user-manual.zh-CN.md)。
+
+[版本与校验值](https://github.com/FCosx/robot-recorder/releases/tag/v0.21.0) · [验证记录](docs/pi-validation.zh-CN.md) · [树莓派维护](docs/recorder-executable.zh-CN.md) · [桥接包](bridge-packages/README.md) · [许可说明](THIRD_PARTY_NOTICES.md)

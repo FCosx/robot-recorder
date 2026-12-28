@@ -43,6 +43,21 @@ class ArmTests(unittest.TestCase):
         self.t += 1
         return self.rule.observe(status(self.t, **values), self.t * 10**9)
 
+    def test_last_match_is_a_transition(self):
+        from .service import describe
+        self.observe(fsm_code=21)
+        self.assertIsNone(describe(self.rule,10**9)['hit_ms'])
+        for _ in range(3):
+            self.observe()
+        self.assertIsNotNone(self.observe(fsm_code=21))
+        self.observe(fsm_code=21)
+        row = describe(self.rule,6*10**9)
+        self.assertEqual(row['hit_ms'],5000)
+        self.assertEqual(row['state'],'latched')
+        self.assertIn('RobotCollisionStop',row['condition'])
+        self.assertIn('error_code',row['clear'])
+        self.assertNotIn('reason',row)
+
     def test_transition_and_clear(self):
         self.assertIsNone(self.observe(fsm_code=21))
         self.assertIsNone(self.observe(error_code=10017))

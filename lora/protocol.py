@@ -42,6 +42,8 @@ EVENT_STATUS_REQUEST = b'\x05'  # A3 adds control capability and merge to A2.
 CLOUD_UPLINKS = (None, 'router', 'wifi')
 ROBOT_DOMAIN = struct.Struct('!BBIB')  # confirmed, pending/255, revision, state flags
 DOMAIN_COMMAND = struct.Struct('!BI')
+# One on-demand metadata frame per query, no extra bytes in periodic status.
+SCAN_STATES = ('scanning', 'complete', 'partial', 'unsupported', 'error', 'timeout', 'expired')
 CLOUD_TELEMETRY = struct.Struct('!BBBB8sH')
 CLOUD_PHASES = ('idle', 'queued', 'compressing', 'uploading', 'verifying', 'paused', 'uploaded', 'error', 'stopped')
 CLOUD_REACH = ('unknown', 'reachable', 'unreachable', 'not_configured')
@@ -70,6 +72,7 @@ class Op(IntEnum):
     EVENT_START = 16
     EVENT_STOP = 17
     EVENT_TRIGGER = 18
+    DOMAIN_SCAN = 19
 
 
 class State(IntEnum):

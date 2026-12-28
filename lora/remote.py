@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import EXTENDED_STATUS_REQUEST, EVENT_STATUS_REQUEST, event_options, TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import SCAN_STATES, EXTENDED_STATUS_REQUEST, EVENT_STATUS_REQUEST, event_options, TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
@@ -113,6 +113,7 @@ class Remote:
         self.data_transfer = None
         self.recordings_error = None
         self.delete_target = None
+        self.domain_scan = None
         self.robot_domain = None
         self.status_request = UPLINK_STATUS_REQUEST
         self.telemetry_at = None
@@ -277,6 +278,47 @@ class Remote:
             self.bandwidth_transfer = None
             self.pending = EVENT_ACTIONS.get(op, "start" if start else "stop")
             self.queue.put_nowait((op, self.latest, data))
+
+    def scan_domains(self, revision, token=None):
+        with self.lock:
+            robot = self.robot_domain or {}
+            if (not self.status()['radio_connected'] or not self.synchronized or self.needs_refresh
+                    or self.pending or self.latest.state != State.IDLE or not robot.get('connected')
+                    or robot.get('pending') is not None or robot.get('switching')
+                    or type(revision) is not int or revision != robot.get('revision')):
+                raise ValueError('Check the selected robot and retry.')
+            scan = self.domain_scan
+            if token is None:
+                if (not scan or scan['revision'] != revision or scan['state'] != 'scanning'
+                        or time.monotonic() >= scan['deadline']):
+                    self.domain_scan = scan = dict(id=secrets.token_hex(8), revision=revision,
+                        state='scanning', domains=[], remote=b'', due=0, deadline=time.monotonic()+20)
+            elif not scan or scan['id'] != token or scan['revision'] != revision:
+                raise ValueError('Scan expired. Try again.')
+            if time.monotonic() >= scan['deadline']:
+                scan['state'] = 'timeout'
+            return {k:scan[k] for k in ('id', 'state', 'domains')}
+
+    def next_domain_scan(self):
+        scan = self.domain_scan
+        if not scan or scan['state'] != 'scanning' or time.monotonic() < scan['due']:
+            return None
+        if (time.monotonic() >= scan['deadline'] or self.latest.state != State.IDLE
+                or (self.robot_domain or {}).get('revision') != scan['revision'] or self.pending):
+            self.domain_scan = None
+            return None
+        return Op.DOMAIN_SCAN, self.latest, scan['revision'].to_bytes(4, 'big') + scan['remote']
+
+    def accept_domain_scan(self, response, scan):
+        if not scan or self.domain_scan is not scan:
+            return
+        data = response.data if response and response.result == Result.OK else b''
+        if (not 9 <= len(data) <= 25 or data[0] >= len(SCAN_STATES)
+                or (scan['remote'] and scan['remote'] != data[1:9]) or any(n>232 for n in data[9:])):
+            scan['state'] = 'error'
+            return
+        scan.update(state=SCAN_STATES[data[0]], domains=list(data[9:]), remote=data[1:9],
+                    due=time.monotonic()+.7)
 
     def set_robot_domain(self, domain, revision):
         with self.lock:
@@ -629,6 +671,7 @@ class Remote:
         previous = self.latest
         restarted = previous is not None and previous.boot != response.boot
         if response.state != State.IDLE or restarted:
+            self.domain_scan = None
             self.bandwidth_enabled = False
             self.bandwidth_transfer = None
             # Completion belongs to the last idle session. A new LAN/LoRa
@@ -735,6 +778,9 @@ class Remote:
                         with self.lock:
                             if time.monotonic() >= next_poll:
                                 op, snapshot, data = Op.STATUS, None, self.status_request
+                            elif (scan_request := self.next_domain_scan()):
+                                active_scan = self.domain_scan
+                                op, snapshot, data = scan_request
                             elif self.topic_transfer is not None:
                                 op, snapshot = Op.TOPICS, None
                                 transfer = self.topic_transfer
@@ -788,6 +834,8 @@ class Remote:
                         else:
                             self.recordings_error = "No recording reply; reconnect and refresh recordings"
                             self.data_transfer = None
+                    elif op == Op.DOMAIN_SCAN:
+                        self.accept_domain_scan(response, active_scan)
                     elif op == Op.BANDWIDTH:
                         self.accept_bandwidth(response)
                     elif op == Op.CLOUD_STATE:
@@ -824,7 +872,7 @@ class Remote:
                 # Wait after each reply; commands take priority over the next status poll.
                 if op == Op.SYNC and response is None:
                     self.stopped.wait(1)
-                if op not in (Op.TOPICS, Op.RECORDINGS, Op.BAG_INFO, Op.BANDWIDTH, Op.CLOUD_STATE):
+                if op not in (Op.DOMAIN_SCAN, Op.TOPICS, Op.RECORDINGS, Op.BAG_INFO, Op.BANDWIDTH, Op.CLOUD_STATE):
                     next_poll = time.monotonic() + (0.5 if op != Op.STATUS else self.poll_seconds)
                 elif self.stopped.wait(0.3):
                     break
@@ -889,7 +937,7 @@ def make_handler(remote, port):
             if (not self.valid_host() or self.headers.get("X-LoRa-Control") != token
                     or (origin is not None and origin != "http://" + self.headers.get("Host", ""))):
                 return self.reply(403, {"error": "Open the local control page before sending commands"})
-            if self.path not in event_routes and self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/check-copy", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-source"):
+            if self.path not in event_routes and self.path not in ("/api/start", "/api/stop", "/api/topics", "/api/recordings", "/api/recording-info", "/api/check-copy", "/api/delete", "/api/bandwidth", "/api/upload", "/api/cloud", "/api/cloud-stop", "/api/robot-domain", "/api/robot-domain/scan", "/api/robot-source"):
                 return self.reply(404, {"error": "Unknown endpoint"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -902,6 +950,8 @@ def make_handler(remote, port):
                     remote.submit_event(event_routes[self.path], body)
                 elif self.path == '/api/robot-source':
                     remote.select_robot(body.get('slot'), body.get('revision'))
+                elif self.path == '/api/robot-domain/scan':
+                    return self.reply(200, remote.scan_domains(body.get('revision'), body.get('id')))
                 elif self.path == '/api/robot-domain':
                     remote.set_robot_domain(body.get('domain'), body.get('revision'))
                 elif self.path == '/api/bandwidth':

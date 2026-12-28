@@ -1,6 +1,6 @@
 # SNAP · Automatic triggers with YAML
 
-**English** | [简体中文](trigger-integration.zh-CN.md) · v0.19.0
+**English** | [简体中文](trigger-integration.zh-CN.md) · v0.21.0
 
 If a ROS 2 topic already reports the alarm, edit one YAML file on the robot. The Pi buffers and saves your selected topics. To try a manual capture, use **Trigger now** without configuring a rule.
 
@@ -17,6 +17,8 @@ nano ~/.config/snap/trigger-rules.yaml
 ```
 
 Saved rules reload within a few seconds. The listener follows the bridge's ROS domain and startup settings. Check the actual alarm topic and fields before enabling a rule on a different robot.
+
+Open **Event Recorder → Rules** to check the topic, trigger and rearm conditions. **Last match** counts from the latest rule load. Check the recordings list to confirm the event was saved. Edit the YAML file on the robot to change a rule.
 
 ## 2. Understand the rule
 
@@ -51,7 +53,7 @@ Use this only for an existing sender. Do not enable a YAML rule for the same eve
 
 ## 1. Configure the robot
 
-Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle for bridges older than v0.19.0. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
+Run step 3 of the [user manual](user-manual.md) once on the robot, or rerun it while idle for bridges older than v0.21.0. Use the same Linux account as the bridge. The installer supplies [snap_trigger.py](../tools/snap_trigger.py) and [trigger.example.yaml](../tools/trigger.example.yaml) under `~/robot-recorder/tools`. It leaves your active file untouched.
 
 ```bash
 cd ~/robot-recorder/tools

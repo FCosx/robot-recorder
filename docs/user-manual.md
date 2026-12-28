@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.20.0
+**English** | [简体中文](user-manual.zh-CN.md) · v0.21.0
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -18,11 +18,11 @@ Start the normal sensors and ROS 2 applications. Leave them running for domain d
 
 ### 3. Install the bridge once on each robot
 
-Use the robot’s regular ROS account. Download the installer from **GitHub** in a terminal on the robot. If your bridge predates v0.18.0, repeat this step once while idle.
+Use the robot’s regular ROS account. Download the installer from **GitHub** in a terminal on the robot. For domain scanning and rule details, rerun this step once while idle on robots with an older bridge.
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
@@ -40,7 +40,7 @@ Use **中文 / EN** in the header to switch languages. Local and Cloud remember 
 ## Normal recording
 
 1. **Available topics** automatically shows the only online registered robot. When prompted, choose one under **Robot**. Both interfaces control the same source. To change robots, finish recording first.
-2. Check **Robot ROS domain**. If needed, enter the publishers’ domain and choose **Apply domain** while idle. It is saved for that robot. The Pi stays on domain 1.
+2. Check **Robot ROS domain**. While idle, choose **Scan domains** and click a result to switch immediately. For manual entry, type the number and choose **Apply domain**. It is saved for that robot. The Pi stays on domain 1.
 3. Use **Refresh topics** for a fresh bandwidth estimate. Select topics. Optionally set a size or time limit in **Split MCAP files**. Leave both blank for one file.
 4. In **Normal recording**, select **Begin recording**. Check any missing publishers. The timer starts on the first sample. Confirm data arrives on every selected topic. Choose **Stop recording** to finish. Wait for finalization.
 5. In **Recordings**, use **View topics** for counts and rates or **Download** for a TAR file on the browser device. **Batch delete** selects recordings on this page. Check the listed cloud copies before confirming. Local deletion is permanent.
@@ -53,9 +53,11 @@ Use **SNAP Local**. Stop ordinary recording before monitoring, and stop monitori
 
 For automatic capture, configure [trigger-rules.yaml](trigger-integration.md) on the robot. Changes reload automatically. Check for **Auto trigger · 1 rule ready** before monitoring.
 
+Open **Event Recorder → Rules** to check the topic, trigger and rearm conditions. **Last match** counts from the latest rule load. Check the recordings list to confirm the event was saved.
+
 1. Choose **Event Recorder** and select the data topics to buffer. Leave the trigger topic unchecked. **Before trigger (RAM)** and **After trigger** each offer 5, 10, 15, 20, 30 or 40 seconds. Defaults are 5 seconds before and 10 after.
 
-   For 15 seconds or more before a trigger, SNAP sizes the buffers at startup using recent rate estimates. Refresh topics first. Keep the combined rate at or below **68 MiB/s for 30 s** or **51 MiB/s for 40 s** to allow 25% headroom. Incomplete estimates use the window’s maximum budget and cannot guarantee full history. Select fewer topics or shorten the pre-trigger window if needed. Post-trigger data streams to SSD.
+   For 15 seconds or more before a trigger, SNAP sizes the buffers at startup using recent rate estimates. Refresh topics first. Keep the combined rate at or below **80 MiB/s for 30 s** or **60 MiB/s for 40 s** to allow 25% headroom. Incomplete estimates use the window’s maximum budget and cannot guarantee full history. Select fewer topics or shorten the pre-trigger window if needed. Post-trigger data streams to SSD.
 2. Choose **Start monitoring**. The Pi keeps a rolling history in RAM. Wait for **Ready for a trigger** before reproducing the issue. If you see **Waiting for data**, check the publishers.
 3. Wait for a new alarm or click **Trigger now** once for a manual test.
 4. Let **Saving event** finish. In **Recordings → View topics**, check trigger time, reason, counts and integrity warnings. Keep `event.yaml` with the download. After upload, click a trigger marker in the cloud **Preview** timeline to jump to it.
@@ -65,7 +67,11 @@ For automatic capture, configure [trigger-rules.yaml](trigger-integration.md) on
 
 ## Safe shutdown
 
-Finish recording, stop event monitoring and finish transfers. From a computer that can reach the Pi, run
+1. Stop recording or monitoring. Wait for saving and downloads to finish. Finish or stop uploads.
+2. On the bundle’s wired LAN, open [SNAP Local](http://192.168.1.182:8080/). Click the power icon at the top, then **Shut down** within 30 seconds. This disconnects everyone. No PIN is required.
+3. Verify that the Pi has shut down before removing power. A disconnected page alone cannot confirm shutdown.
+
+The Wi-Fi address and LoRa page have no shutdown control. Maintainers can also use SSH.
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
@@ -117,7 +123,7 @@ A wired **browser-only** Linux laptop without a recorder address can use this ne
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

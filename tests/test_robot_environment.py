@@ -9,6 +9,18 @@ from tools import robot_environment as ros
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_only_real_publishers_count(self):
+        from unittest.mock import Mock
+        n=Mock()
+        n.get_topic_names_and_types.return_value=[(key,[]) for key in [
+            '/_robot_recorder_bandwidth/reply','/rosout','/parameter_events',
+            '/snap/event_recorder/trigger','/camera']]
+        n.count_publishers.return_value=0
+        self.assertFalse(ros.has_publishers(n))
+        n.count_publishers.assert_called_once_with('/camera')
+        n.count_publishers.return_value=1
+        self.assertTrue(ros.has_publishers(n))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

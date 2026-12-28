@@ -41,10 +41,12 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 
 On the wired **SNAP Local** page, tap **Wi-Fi** beside the clock to see the network name, address and QR code. Connect your phone to that network and scan the code, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other.
 
-Choose 5, 10, 15, 20, 30 or 40 seconds on either side of a trigger. For 30 or 40 seconds of history, keep total bandwidth at or below 68 or 51 MiB/s respectively.
+Choose 5, 10, 15, 20, 30 or 40 seconds on either side of a trigger. For 30 or 40 seconds of history, keep total bandwidth at or below 80 or 60 MiB/s respectively.
 
-## Upgrading to v0.20.0
+## Upgrading to v0.21.0
 
-Update the [Pi executable and Local page](docs/recorder-executable.md), Pi LoRa service and [LoRa laptop](docs/lora-remote.md) together for the new event windows. Keep the existing v0.19.0 robot bridge.
+Open **SNAP Local → Event Recorder → Rules** to check topics, trigger and rearm conditions, and the last match. When idle, use the power icon on the bundle’s wired network to confirm shutdown.
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.20.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+Update the [Pi executable and Local page](docs/recorder-executable.md) and [LoRa client](docs/lora-remote.md). For domain scanning and rule details, rerun the [bridge installer](docs/user-manual.md) once while the robot is idle.
+
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.21.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

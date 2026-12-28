@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 import json
+import hashlib
 import os
 from pathlib import Path
 import stat
@@ -35,6 +36,19 @@ def health(rules, now):
     return 'ready', len(rules), ready
 
 
+def describe(rule, now):
+    state = health([rule], now)[0]
+    entry = dict(name=rule.name, topic=rule.topic, diagnostic=rule.diagnostic or '',
+                 condition=rule.condition_text, clear=rule.clear_text, samples=rule.limit,
+                 state=state, hit_ms=rule.last_hit_ns // 1_000_000 if rule.last_hit_ns else None)
+    # Never crop a predicate in the middle and risk changing its meaning.
+    if len(json.dumps(entry)) > 1650:
+        entry.update(clear='', condition='', abbreviated=True)
+        if len(json.dumps(entry)) > 1650:
+            entry.update(topic='', diagnostic='')
+    return entry
+
+
 class Listener:
     def __init__(self, runtime, domain, root, owner):
         self.runtime, self.domain, self.root, self.owner = runtime, domain, root, owner
@@ -44,6 +58,7 @@ class Listener:
         self.issue = None
         self.previous = object()
         self.retry = 0
+        self.details = None
 
     def clear(self):
         self.resources.close()
@@ -89,9 +104,25 @@ class Listener:
         except (OSError, RuleError):
             raw = b''
         self.reload(raw)
-        state, total, ready = health(self.rules, time.time_ns())
+        now = time.time_ns()
+        state, total, ready = health(self.rules, now)
         row = dict(domain=self.domain, owner=self.owner, at=time.monotonic(),
                    state=self.issue or state, total=total, ready=ready)
+        # The bridge sends these bounded summaries only on a UI request.
+        # No raw YAML, trigger reason templates or sampled messages are exposed.
+        if self.rules:
+            details = json.dumps([describe(rule, now) for rule in self.rules])
+            version = hashlib.sha256(details.encode()).hexdigest()[:24]
+            path = self.runtime / 'snap-trigger-details.json'
+            if version != self.details or not path.exists():
+                tmp = path.with_suffix('.tmp')
+                tmp.write_text(details)
+                tmp.replace(path)
+                self.details = version
+            row['rules_version'] = version
+        elif self.details:
+            (self.runtime / 'snap-trigger-details.json').unlink(missing_ok=True)
+            self.details = None
         dest = self.runtime / 'snap-trigger-status.json'
         tmp = dest.with_suffix('.tmp')
         tmp.write_text(json.dumps(row))

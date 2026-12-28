@@ -1,6 +1,6 @@
 # SNAP · 用 YAML 自动触发录制
 
-[English](trigger-integration.md) | **简体中文** · v0.19.0
+[English](trigger-integration.md) | **简体中文** · v0.21.0
 
 在机器人的 ROS 2 话题中已经能读到报警时，只需编辑 YAML。树莓派负责缓存和保存。若只想手动试录，直接用 **Trigger now**。
 
@@ -17,6 +17,8 @@ nano ~/.config/snap/trigger-rules.yaml
 ```
 
 保存后自动生效，通常几秒内显示状态，无需重启。监听器跟随 Bridge 的 ROS 域和开机设置。更换机器人时先核对其报警话题和字段，再启用对应规则。
+
+在 **Event Recorder → 查看规则** 中检查监听话题、触发条件和复位条件。**最近命中** 只统计本次规则加载后的触发，是否保存成功请查看录制列表。 规则只能在机器人上的 YAML 文件中修改。
 
 ## 2. 理解规则
 
@@ -51,7 +53,7 @@ conditions:
 
 ## 1. 在机器人上配置
 
-按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，早于 v0.19.0 的桥接请在空闲时重新安装一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
+按[使用手册第 3 步](user-manual.zh-CN.md)安装桥接，早于 v0.21.0 的桥接请在空闲时重新安装一次。使用运行桥接的同一 Linux 用户。安装器将 [snap_trigger.py](../tools/snap_trigger.py) 和 [trigger.example.yaml](../tools/trigger.example.yaml) 放到 `~/robot-recorder/tools`，保留已有的正式配置。
 
 ```bash
 cd ~/robot-recorder/tools

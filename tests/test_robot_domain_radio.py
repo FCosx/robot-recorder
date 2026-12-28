@@ -33,6 +33,29 @@ class RobotDomainRadioTests(unittest.TestCase):
         self.assertEqual(state['robot_domain']['domain'],37)
         self.assertTrue(state['cloud']['configured'])
 
+    def test_scan_fits_and_has_no_domain_change(self):
+        remote=Remote(bytes(32),self.root/'remote.sqlite','unused')
+        remote.accept_snapshot(self.agent.handle(Request(Op.STATUS,1,data=DOMAIN_STATUS_REQUEST)))
+        remote.synchronized=True
+        remote.needs_refresh=False
+        with self.assertRaises(ValueError):
+            remote.scan_domains(345)
+        token=remote.scan_domains(123)['id']
+        for i,state in enumerate(('scanning','complete')):
+            self.api.request.return_value=dict(state=state,id='12'*8,
+                domains=list(range(16)) if i else [])
+            op,latest,data=remote.next_domain_scan()
+            req=Request(op,i+2,latest.tick,latest.boot,latest.recording,data)
+            reply=self.agent.handle(req)
+            encoded=reply.encode(bytes(32))
+            self.assertLessEqual(len(encoded),MAX_FRAME)
+            remote.accept_domain_scan(Response.decode(encoded,bytes(32)),remote.domain_scan)
+            self.assertEqual(remote.scan_domains(123,token)['state'],state)
+            remote.domain_scan['due']=0
+        self.assertIsNone(remote.next_domain_scan())
+        self.assertEqual(remote.scan_domains(123,token)['domains'],list(range(16)))
+        self.api.robot_domain.assert_not_called()
+
     def test_domain_retries_execute_once_and_recording_rejects_change(self):
         request=Request(Op.ROBOT_DOMAIN,3,int(self.agent.clock()),self.agent.boot,ZERO,DOMAIN_COMMAND.pack(7,123))
         self.assertEqual(self.agent.handle(request).result,Result.ACCEPTED)

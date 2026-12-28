@@ -1,4 +1,5 @@
 """Source bridge manager's authenticated outbound HTTP channel to the Pi."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -96,10 +97,83 @@ def trigger_status(owner, domain):
             row = json.loads(stream.read(1024))
         if (row['owner'] == owner and row['domain'] == domain
                 and 0 <= time.monotonic() - row['at'] <= 4):
-            return {key: row[key] for key in ('state', 'total', 'ready')}
+            info = {key: row[key] for key in ('state', 'total', 'ready')}
+            if isinstance(row.get('rules_version'), str):
+                info['rules_version'] = row['rules_version']
+            return info
     except (KeyError, TypeError, ValueError, OSError):
         pass
     return {'state': 'offline'}
+
+
+def requested_rules(version):
+    try:
+        path = Path(os.environ['XDG_RUNTIME_DIR']) / 'snap-trigger-details.json'
+        with path.open('rb') as stream:
+            raw = stream.read(55001)
+        if len(raw) <= 55000 and hashlib.sha256(raw).hexdigest()[:24] == version:
+            return json.loads(raw)
+    except (KeyError, ValueError, OSError):
+        pass
+    return None
+
+
+class PublisherScan:
+    """One short-lived graph helper per request, never block bridge heartbeats."""
+    def __init__(self):
+        self.child = self.token = self.result = None
+
+    def cancel(self):
+        if self.child is not None:
+            if self.child.poll() is None:
+                self.child.kill()
+            self.child.wait()
+        self.child = self.token = self.result = None
+
+    def update(self, token, settings):
+        if not token:
+            self.cancel()
+            return
+        if token == self.token:
+            return
+        self.cancel()
+        self.token = token
+        self.result = {'id': token}
+        root = Path(settings['root'])
+        distro = settings['ros_distro']
+        if distro not in ('humble', 'jazzy'):
+            return
+        env = dict(os.environ, RMW_IMPLEMENTATION='rmw_cyclonedds_cpp',
+                   ROS_AUTOMATIC_DISCOVERY_RANGE='SUBNET', OPENBLAS_NUM_THREADS='1')
+        env.pop('ROS_LOCALHOST_ONLY', None)
+        profile = root / 'zenoh/source-cyclonedds.xml'
+        if profile.is_file():
+            env.setdefault('CYCLONEDDS_URI', profile.as_uri())
+        try:
+            self.child = subprocess.Popen([
+                '/bin/bash', '-c', 'source "$1" >/dev/null && exec python3 -B "$2" --scan-publishers "$3"',
+                'scan', f'/opt/ros/{distro}/setup.bash', str(root / 'tools/robot_environment.py'),
+                str(settings['domain'])], stdout=subprocess.PIPE, env=env)
+            self.deadline = time.monotonic() + 7
+        except OSError:
+            pass  # Report an error for this token and leave the managed bridge alone.
+
+    def poll(self):
+        child = self.child
+        if child is not None:
+            if child.poll() is None:
+                if time.monotonic() < self.deadline:
+                    return None
+                child.kill()
+            output, _ = child.communicate()
+            self.child = None
+            if child.returncode == 0:
+                try:
+                    data = json.loads(output.splitlines()[-1])
+                    self.result.update(domains=data['domains'], partial=bool(data.get('partial')))
+                except (IndexError, ValueError, KeyError, TypeError):
+                    pass
+        return self.result
 
 
 def run_manager(settings_path, launch, wired_route):
@@ -113,6 +187,8 @@ def run_manager(settings_path, launch, wired_route):
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, stop)
     settings = set_domain(settings_path, settings, settings['domain'])
+    scan = PublisherScan()
+    need_rules = None
     next_start = 0
     # Get the Pi's selection before opening the first Zenoh connection.
     authorized = False
@@ -130,11 +206,14 @@ def run_manager(settings_path, launch, wired_route):
                     child = launch(settings)
                     next_start = time.monotonic() + 3
             body = {'id': credentials['id'], 'domain': settings['domain'],
-                    'standby': True,
+                    'standby': True, 'scan_v': 1, 'scan_result': scan.poll(),
                     'running': child is not None and child.poll() is None,
                     'result': settings.get('control_result')}
             if body['running']:
                 body['trigger'] = trigger_status(child.pid, settings['domain'])
+                if need_rules and need_rules == body['trigger'].get('rules_version'):
+                    body['rule_details'] = requested_rules(need_rules)
+                need_rules = None
             try:
                 if not authorized and not wired_route(urlsplit(settings['pi_url']).hostname):
                     time.sleep(1)
@@ -151,6 +230,8 @@ def run_manager(settings_path, launch, wired_route):
                 if isinstance(nonce, str) and len(nonce) == 24:
                     clock_sample = dict(nonce=nonce, rx=received)
                 authorized = not response.get('standby', False)
+                need_rules = response.get('read_rules') if authorized else None
+                scan.update(response.get('scan_id') if authorized else None, settings)
                 if not authorized:
                     stop_child(child)
                     child = None
@@ -205,4 +286,5 @@ def run_manager(settings_path, launch, wired_route):
                     break
                 time.sleep(.1)
     finally:
+        scan.cancel()
         stop_child(child)

@@ -1,5 +1,6 @@
 """SNAP v2: bounded, data-only trigger rules. No ROS or network dependencies."""
 from dataclasses import dataclass
+import json
 import math
 import operator
 from pathlib import Path
@@ -173,6 +174,19 @@ class Event:
     stamp_ns: int
 
 
+def expression(spec):
+    """Display the already validated predicate. Never evaluate text from the UI."""
+    for mode in ('all', 'any'):
+        if mode in spec:
+            sep = ' AND ' if mode == 'all' else ' OR '
+            return '(' + sep.join(expression(x) for x in spec[mode]) + ')'
+    field = spec['field']
+    if 'default' in spec:
+        field += ' ?? ' + json.dumps(spec['default'])
+        field = '(' + field + ')'
+    return field + ' ' + spec['operator'] + ' ' + json.dumps(spec['value'])
+
+
 class Rule:
     def __init__(self, cfg):
         keys(cfg, ['name','source','conditions','trigger'], ['enabled','clear_when'])
@@ -208,6 +222,9 @@ class Rule:
         self.limit = trig.get('clear_samples', 1)
         require(type(self.limit) is int and 1 <= self.limit <= 10000, "Invalid clear_samples")
         self.reason = reason_formatter(trig, self.paths)
+        self.condition_text = expression(cfg['conditions'])
+        self.clear_text = expression(cfg['clear_when']) if 'clear_when' in cfg else ''
+        self.last_hit_ns = None
         self.stamp = 0
         self.active = None
         self.clear_count = self.samples = self.invalid = self.skipped = 0
@@ -259,6 +276,7 @@ class Rule:
                 if reason is None:
                     self.invalid += 1
                     raise RuleError(f"{self.name}: invalid or missing reason field; specify fallback_reason")
+                self.last_hit_ns = stamp
                 return Event(self.name, reason, stamp)
         elif self.active is None:
             self.active = False

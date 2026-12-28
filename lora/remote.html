@@ -63,6 +63,14 @@
     .source { font-size:.88rem; font-weight:550; }
     #robot-source { min-height:44px; min-width:0; max-width:100%; flex:1; font:inherit; color:var(--ink); background:#fff; border:1px solid #c7d5db; border-radius:7px; padding:6px 8px; }
     #domain-status { overflow-wrap:anywhere; }
+    #scan-domains { color:var(--accent); background:transparent; white-space:nowrap; }
+    #scan-domains:disabled { color:var(--muted); }
+    #domain-results { gap:8px; margin-top:8px; flex-wrap:wrap; }
+    #domain-results button { min-width:44px; color:var(--accent); background:#edf6f5; }
+    @media(max-width:480px) {
+      #domain-row button { padding-inline:6px; white-space:nowrap; }
+      #domain-row input[type=number] { width:66px; }
+    }
     #robot-source:required:invalid { border-color:var(--amber); }
     .domain label { font-weight:550; }
     input[type=number] { border:1px solid #c7d5db; border-radius:7px; padding:7px 8px; min-height:36px; font-size:.91rem; width:100%; min-width:0; }
@@ -347,8 +355,10 @@
           <label for="robot-domain">Robot ROS domain</label>
           <input id="robot-domain" type="number" min="0" max="232" value="0">
           <button id="apply-domain" class="secondary" disabled>Apply domain</button>
+          <button id="scan-domains" type="button" class="secondary" aria-controls="domain-results" aria-expanded="false" disabled>Scan domains</button>
           <span id="domain-status" class="muted" role="status"></span>
         </div>
+        <div id="domain-results" class="row muted" role="status" hidden></div>
         <p id="topic-progress" class="muted" role="status">Refresh to get the topic list over LoRa.</p>
         <div id="topic-list" class="topic-list" role="group" aria-label="ROS topics"></div>
         <p id="selection-count" class="muted" hidden></p>
@@ -670,6 +680,7 @@ function renderRobotDomain(d){
  $('robot-source').disabled=busy||!metadataReady(d)||d.bandwidth_loading;
  $('robot-domain').disabled=busy;
  $('apply-domain').disabled=busy||!value?.connected;
+ globalThis.snapDomainScan?.update(value,d.radio_connected&&d.synchronized!==false&&d.status.state==='idle',busy||!metadataReady(d));
  $('apply-domain').textContent=d.pending==='domain'||value?.pending!=null?'Applying…':'Apply domain';
 }
 let eventMode=false;
@@ -727,7 +738,7 @@ function syncEventControls(d){
     function renderEventWindow() {
       const before = Number($('event-before').value);
       const after = Number($('event-after').value);
-      const limit = {30:68,40:51}[before];
+      const limit = {30:80,40:60}[before];
       const warning = $('event-rate-warning');
       warning.hidden = !limit;
       const hint = limit ? 'Keep selected topics at or below ' + limit + ' MiB/s total.' : '';
@@ -966,6 +977,96 @@ $('robot-source').onchange=()=>command('robot-source',{slot:Number($('robot-sour
 $('cloud-mode').onclick=changeCloudMode;
 $('stop-cloud').onclick=()=>command('cloud-stop');
 $('start').onclick=()=>command('start');$('stop').onclick=()=>command('stop');$('refresh-topics').onclick=requestTopics;$('refresh-recordings').onclick=()=>command('recordings');setInterval(updateTimer,100);refresh();
+</script>
+<script data-shared="domain-scan">
+(() => {
+  const button = document.getElementById('scan-domains');
+  const results = document.getElementById('domain-results');
+  const field = document.querySelector('#domain-row input');
+  const apply = document.getElementById('apply-domain');
+  let revision, busy = false, epoch = 0;
+
+  function clear() {
+    epoch++;
+    busy = false;
+    results.hidden = true;
+    results.replaceChildren();
+    button.setAttribute('aria-expanded','false');
+  }
+
+  function update(robot, idle, disabled) {
+    const available = idle && robot?.connected && !robot.switching &&
+                      !robot.selection_required && robot.pending == null;
+    if (!available || revision !== robot?.revision) clear();
+    revision = robot?.revision;
+    button.disabled = !available || busy || disabled;
+    for (const item of results.querySelectorAll('button')) item.disabled = disabled;
+  }
+
+  function show(text) {
+    results.replaceChildren();
+    const label = document.createElement('span');
+    label.textContent = text;
+    results.append(label);
+    results.hidden = false;
+    button.setAttribute('aria-expanded','true');
+  }
+
+  button.onclick = async () => {
+    if (busy || button.disabled) return;
+    clear();
+    const started = epoch;
+    button.disabled = busy = true;
+    show('Scanning for publishers…');
+    try {
+      const deadline = performance.now() + 21500;
+      let id;
+      while (started === epoch && performance.now() < deadline) {
+        const response = await fetch('/api/robot-domain/scan', {
+          method:'POST', headers:{'X-LoRa-Control':'__CONTROL_TOKEN__','Content-Type':'application/json'}, body:JSON.stringify({revision,id}),
+          signal:AbortSignal.timeout(4000)
+        });
+        const data = await response.json();
+        if (started !== epoch) return;
+        if (!response.ok) throw Error();
+        if (data.state === 'scanning') {
+          id = data.id;
+          await new Promise(resolve => setTimeout(resolve,500));
+          continue;
+        }
+        if (data.state === 'unsupported') return show('Update the robot bridge to scan domains.');
+        if (!['complete','partial'].includes(data.state)) throw Error();
+        if (!data.domains.length) return show(data.state === 'partial'
+          ? 'Scan incomplete. Retry or enter a domain.' : 'No publishers found. Start the robot topics and retry.');
+        show(data.state === 'partial' ? 'Partial results · Select to switch' : 'Select a domain to switch');
+        for (const domain of data.domains) {
+          const pick = document.createElement('button');
+          pick.type = 'button';
+          pick.className = 'secondary';
+          pick.textContent = String(domain);
+          pick.onclick = () => {
+            if (epoch !== started || apply.disabled) return;
+            field.value = String(domain);
+            apply.click();
+          };
+          results.append(pick);
+        }
+        return;
+      }
+      throw Error();
+    } catch {
+      if (epoch === started) show('Scan failed. Retry or enter a domain.');
+    } finally {
+      if (epoch === started) {
+        busy = false;
+        button.disabled = apply.disabled;
+      }
+    }
+  };
+  field.addEventListener('input', clear);
+  apply.addEventListener('click', clear);
+  globalThis.snapDomainScan = {update};
+})();
 </script>
 </body>
 </html>

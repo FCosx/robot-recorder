@@ -1,6 +1,6 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.20.0
+[English](user-manual.md) | **简体中文** · v0.21.0
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
@@ -18,11 +18,11 @@
 
 ### 3. 每台机器人安装一次桥接程序
 
-使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。若桥接早于 v0.18.0，请在空闲时重新执行本步骤。
+使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。旧版桥接需要在空闲时重装一次，才能扫描域和查看规则详情。
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
@@ -40,7 +40,7 @@ bash /tmp/install_robot_bridge.sh
 ## 普通录制
 
 1. 仅一台已注册机器人在线时自动连接。多台在线且页面提示选择时，在 **Available topics** 下的 **Robot** 选一台。两个界面共用同一来源，切换前须完成录制。
-2. 核对 **Robot ROS domain**。如有需要，空闲时填入发布程序所在的域并点 **Apply domain**。每台机器人分别保存，树莓派接收域固定为 1。
+2. 核对 **Robot ROS domain**。空闲时点 **扫描域（Scan domains）**，点击结果中的域号即可切换。手动输入域号后需点 **应用（Apply domain）**。每台机器人分别保存，树莓派接收域固定为 1。
 3. 点 **Refresh topics** 更新带宽估计，勾选话题。可在 **Split MCAP files** 设置分段大小或时间，两项都留空则录成一个文件。
 4. 在 **Normal recording** 下点 **Begin recording**。若提示话题缺失，请先核对发布程序。收到首帧后计时才开始，确认所有选中话题都已收到数据。结束时点 **Stop recording**，等待文件保存完成。
 5. 在 **Recordings** 中点 **View topics** 查看数量和频率，或点 **Download** 将 TAR 下载到浏览器所在设备。点 **批量删除（Batch delete）** 可勾选本页多个包。确认前核对云端副本状态，本地删除不可恢复。
@@ -53,9 +53,11 @@ bash /tmp/install_robot_bridge.sh
 
 自动触发只需在机器人上配置 [trigger-rules.yaml](trigger-integration.zh-CN.md)，保存后自动加载。开始监测前检查 **Auto trigger · 1 rule ready**。
 
+在 **Event Recorder → 查看规则** 中检查监听话题、触发条件和复位条件。**最近命中** 只统计本次规则加载后的触发，是否保存成功请查看录制列表。
+
 1. 选择要缓存的数据话题并打开 **Event Recorder**。无需勾选触发话题。**Before trigger (RAM)** 和 **After trigger** 均可选 5、10、15、20、30 或 40 秒，默认前 5 秒、后 10 秒。
 
-   触发前选择 15 秒及以上时，启动监测会按近期带宽估算调整内存预算。选择 30 秒时，总带宽建议不超过 **68 MiB/s**，40 秒时不超过 **51 MiB/s**（预留 25% 余量）。先刷新话题查看估算值。没有完整估算时会使用该时长的内存上限，无法保证窗口完整。带宽过高时减少话题或缩短触发前时长。触发后数据持续写入 SSD。
+   触发前选择 15 秒及以上时，启动监测会按近期带宽估算调整内存预算。选择 30 秒时，总带宽建议不超过 **80 MiB/s**，40 秒时不超过 **60 MiB/s**（预留 25% 余量）。先刷新话题查看估算值。没有完整估算时会使用该时长的内存上限，无法保证窗口完整。带宽过高时减少话题或缩短触发前时长。触发后数据持续写入 SSD。
 2. 点 **Start monitoring**。树莓派在 RAM 中循环保留近期数据。等 **Ready for a trigger** 再复现问题。遇到 **Waiting for data** 时先检查话题是否在发布。
 3. 自动触发时等待新报警。手动试录点一次 **Trigger now**。
 4. 等待 **Saving event** 完成，在 **Recordings → View topics** 核对触发时刻、原因、消息数和完整性警告。下载时保留 `event.yaml`。上传后在云端 **Preview** 点击时间轴上的 Trigger 标记跳转。
@@ -65,7 +67,11 @@ bash /tmp/install_robot_bridge.sh
 
 ## 安全关机
 
-结束录制、停止事件监测和传输后，在能访问树莓派的电脑上执行
+1. 停止普通录制或事件监测，等文件保存和下载完成。等待上传完成或先停止上传。
+2. 在套装有线网络内打开 [SNAP Local](http://192.168.1.182:8080/)，点击顶部电源图标，30 秒内点击 **确认关机**。关机会断开所有用户，无需 PIN。
+3. 确认树莓派已关机后再断电。网页断开本身不能证明关机完成。
+
+使用树莓派 Wi-Fi 地址或 LoRa 页面时没有关机按钮。维护人员也可通过 SSH 关机
 
 ```bash
 ssh -tt recorder@192.168.1.182 'sudo poweroff'
@@ -117,7 +123,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.19.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

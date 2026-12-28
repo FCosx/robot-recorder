@@ -1,7 +1,7 @@
 """Resolve only the ROS settings needed by the recorder's source bridge.
 
-Detection reads local process metadata; it never subscribes, probes other ROS
-domains, sources shell startup files, or changes a robot's running nodes.
+Installation uses process metadata only. Explicit UI scans also check the ROS
+graph on candidate domains without subscribing to sensor data.
 """
 import json
 import os
@@ -156,3 +156,54 @@ def detect(root, distro=None, domain=None, setups=(), no_workspaces=False,
                      '. Use --domain to change the bridge deliberately.')
     return {'version': 1, 'ros_distro': distro, 'domain': domain, 'setup_files': files,
             'domain_source': domain_source, 'ros_distro_source': distro_source, 'notes': notes}
+
+
+def has_publishers(node):
+    # Infrastructure alone (especially the YAML trigger) must not make a
+    # previously selected, empty domain appear to be a source of robot data.
+    for topic, _ in node.get_topic_names_and_types():
+        if (topic in ('/rosout', '/parameter_events', '/snap/event_recorder/trigger')
+                or any(part.startswith('_') for part in topic.split('/'))):
+            continue
+        if node.count_publishers(topic):
+            return True
+    return False
+
+
+def scan_publishers(current):
+    """Bounded, metadata-only discovery. Run in a disposable ROS process."""
+    from rclpy.context import Context
+    import rclpy
+    candidates = {row['domain'] for row in process_evidence()}
+    domains = [current] + sorted(candidates - {current})
+    # Limit simultaneous DDS participants even on large multi-domain hosts.
+    partial = len(domains) > 8
+    nodes = []
+    try:
+        for domain in domains[:8]:
+            ctx = Context()
+            try:
+                ctx.init(args=[], domain_id=domain, initialize_logging=False)
+                node = rclpy.create_node('snap_domain_scan', context=ctx,
+                                         enable_rosout=False, start_parameter_services=False)
+            except Exception:
+                partial = True
+                if ctx.ok():
+                    ctx.shutdown()
+                continue
+            nodes.append((domain, node, ctx))
+        if not nodes:
+            return {}
+        # Graph discovery runs in DDS threads. No executor or topic readers.
+        time.sleep(1.5)
+        return dict(domains=[d for d, node, _ in nodes if has_publishers(node)], partial=partial)
+    finally:
+        for _, node, ctx in nodes:
+            node.destroy_node()
+            ctx.shutdown()
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == '--scan-publishers':
+        print(json.dumps(scan_publishers(domain_number(sys.argv[2]))))

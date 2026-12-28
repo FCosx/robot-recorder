@@ -20,6 +20,6 @@ for (const file of ['../index.html', '../lora/remote.html']) {
     assert.equal(el('event-duration').textContent,(n+40)+' s total');
     const warning=el('event-rate-warning');
     assert.equal(warning.hidden,n<30);
-    if(n>=30)assert.ok(warning.textContent.includes((n===30?68:51)+' MiB/s'));
+    if(n>=30)assert.ok(warning.textContent.includes((n===30?80:60)+' MiB/s'));
   }
 }

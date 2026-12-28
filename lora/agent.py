@@ -18,7 +18,7 @@ from hardware_status import cpu_temperature
 
 from .common import SerialLink
 from .protocol import (
-    ROBOT_DOMAIN, DOMAIN_COMMAND, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, CLOUD_UPLINKS,
+    SCAN_STATES, ROBOT_DOMAIN, DOMAIN_COMMAND, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, CLOUD_UPLINKS,
     SOURCE_STATUS_REQUEST, TRIGGER_STATUS_REQUEST, source_status, trigger_status,
     V6_STATUS_REQUEST, EXTENDED_STATUS_REQUEST, EVENT_STATUS_REQUEST, event_options, event_status,
     CLOUD_TELEMETRY, CLOUD_PHASES, CLOUD_REACH, CATALOG_REQUEST, CATALOG_RESPONSE, COMMAND_LIFETIME, MAX_PAYLOAD, RESPONSE,
@@ -532,6 +532,19 @@ class Agent:
                 return self.snapshot(request, Result.INVALID_TOPICS)
             response = self.snapshot(request, Result.OK)
             return replace(response, data=SYNC_RESPONSE.pack(request.data, self.journal.highest()))
+        if request.op == Op.DOMAIN_SCAN:
+            if len(request.data) not in (4, 12) or not self.fresh(request):
+                return self.snapshot(request, Result.DOMAIN_UNAVAILABLE)
+            try:
+                scan = self.api.request('/api/robot-domain/scan', {
+                    'revision': int.from_bytes(request.data[:4], 'big'),
+                    'id': request.data[4:].hex() or None})
+                data = bytes([SCAN_STATES.index(scan['state'])]) + bytes.fromhex(scan['id'])
+                if len(data) != 9 or len(scan['domains']) > 16:
+                    raise ValueError('Invalid scan reply')
+                return replace(self.snapshot(request, Result.OK), data=data + bytes(scan['domains']))
+            except Exception:
+                return self.snapshot(request, Result.DOMAIN_UNAVAILABLE)
         if request.op == Op.TOPICS:
             try:
                 return self.topics_response(request)
