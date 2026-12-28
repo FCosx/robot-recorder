@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from lora.agent import Agent, Journal
-from lora.protocol import (EVENT_STATUS_REQUEST, MAX_FRAME, Op, Request, Response, Result, SOURCE_STATUS_REQUEST,
+from lora.protocol import (EXTENDED_STATUS_REQUEST, EVENT_STATUS_REQUEST, MAX_FRAME, Op, Request, Response, Result, SOURCE_STATUS_REQUEST,
                            TRIGGER_STATUS_REQUEST, UPLINK_STATUS_REQUEST, read_trigger_status)
 from lora.remote import Remote
 
@@ -67,6 +67,8 @@ class TriggerTelemetryTest(unittest.TestCase):
 
     def test_legacy_and_malformed(self):
         self.remote.accept_snapshot(self.agent.handle(Request(Op.SYNC, 1, data=bytes(16))))
+        self.assertEqual(self.remote.status_request,EXTENDED_STATUS_REQUEST)
+        self.poll(b"")
         self.assertEqual(self.remote.status_request,EVENT_STATUS_REQUEST)
         self.poll(b'')
         self.assertEqual(self.remote.status_request,TRIGGER_STATUS_REQUEST)
@@ -99,8 +101,8 @@ class TriggerTelemetryTest(unittest.TestCase):
 
     def test_event_windows_and_duplicate_delivery(self):
         body = self.prepare_controls()
-        for before in (2, 3, 5, 10):
-            for after in (5, 10, 15, 20):
+        for before in (5, 10, 15, 20, 30, 40):
+            for after in (5, 10, 15, 20, 30, 40):
                 for merge in (False, True):
                     body.update(before=before, after=after, merge=merge)
                     self.remote.submit_event(Op.EVENT_START, body)
@@ -111,9 +113,16 @@ class TriggerTelemetryTest(unittest.TestCase):
                         topics=['/arm/joint_positions'], robot_revision=54, before=before, after=after, merge=merge))
                     self.agent.api.event.reset_mock()
 
+    def test_long_status(self):
+        for before in (15,20,30,40):
+            self.status.update(event=dict(state='READY',before=before,after=10,merge=True),
+                               state='recording',name='event-monitor-'+'a'*24)
+            self.assertEqual(self.poll(EXTENDED_STATUS_REQUEST)['status']['event']['before'],before)
+            self.assertIsNone(self.poll(EVENT_STATUS_REQUEST)['status']['event']['before'])
+
     def test_event_rejections(self):
         body = self.prepare_controls()
-        for change in (dict(indices=[2]), dict(before=8), dict(after=7), dict(merge=1), dict(indices=[])):
+        for change in (dict(indices=[2]), dict(before=2), dict(before=3), dict(before=8), dict(after=7), dict(merge=1), dict(indices=[])):
             with self.assertRaises(ValueError):
                 self.remote.submit_event(Op.EVENT_START, {**body, **change})
         self.status.update(event_retry_blocked_10s=True)

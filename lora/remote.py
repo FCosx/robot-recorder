@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from .common import SerialLink
 from .launcher import controller_lock, fingerprint
-from .protocol import EVENT_STATUS_REQUEST, event_options, TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
+from .protocol import EXTENDED_STATUS_REQUEST, EVENT_STATUS_REQUEST, event_options, TRIGGER_STATUS_REQUEST, SOURCE_STATUS_REQUEST, DOMAIN_STATUS_REQUEST, UPLINK_STATUS_REQUEST, DOMAIN_COMMAND, CLOUD_PHASES, CATALOG_REQUEST, CATALOG_RESPONSE, JSONTransfer, RECORDING_NAME, SPLIT_LIMITS, SYNC_RESPONSE, UNKNOWN64, ZERO, Op, Request, Response, Result, RESULT_TEXT, State, recording_token, split_limits
 
 
 LOG = logging.getLogger(__name__)
@@ -231,7 +231,7 @@ class Remote:
                 before = body.get('before')
                 options = event_options(before, body.get('after'), body.get('merge'))
                 controls = s['event_controls']
-                if controls['blocked'] or (before == 10 and controls['blocked_10s']):
+                if controls['blocked'] or (before >= 10 and controls['blocked_10s']):
                     raise ValueError(RESULT_TEXT[Result.EVENT_LIMIT])
                 return self.submit(op, body.get('indices'), body.get('revision'), options=options)
             if not s['event_session'] or body.get('session') != s['event_session']:
@@ -656,13 +656,15 @@ class Remote:
             self.completed_at = None
         if response.op == Op.SYNC:
             self.telemetry_at = None
-            self.status_request = EVENT_STATUS_REQUEST
+            self.status_request = EXTENDED_STATUS_REQUEST
         if response.op == Op.STATUS:
             telemetry = response.as_dict()
             self.cloud = telemetry.get('cloud')
             domain = telemetry.get('robot_domain')
             self.telemetry_at = time.monotonic()
-            if domain is None and self.status_request == EVENT_STATUS_REQUEST:
+            if domain is None and self.status_request == EXTENDED_STATUS_REQUEST:
+                self.status_request = EVENT_STATUS_REQUEST
+            elif domain is None and self.status_request == EVENT_STATUS_REQUEST:
                 self.status_request = TRIGGER_STATUS_REQUEST
             elif domain is None and self.status_request == TRIGGER_STATUS_REQUEST:
                 self.status_request = SOURCE_STATUS_REQUEST

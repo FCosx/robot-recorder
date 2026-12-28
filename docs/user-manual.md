@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.19.4
+**English** | [简体中文](user-manual.zh-CN.md) · v0.20.0
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -32,7 +32,7 @@ Enter the robot’s sudo password if prompted. Wait for **Setup complete** and r
 ### 4. Open the recorder after setup
 
 - **Robot or wired laptop** — open [192.168.1.182:8080](http://192.168.1.182:8080/) on the bundle network. The robot also has a **Robot Recorder** menu shortcut.
-- **Wi-Fi phone or laptop** — On the wired **SNAP Local** page, find the Wi-Fi name and address beside the clock status. Join that network on your phone and tap **QR code** on the wired page to scan the link, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other. The code contains only the control URL, including its port.
+- **Wi-Fi phone or laptop** — On the wired **SNAP Local** page, tap **Wi-Fi** beside the clock to see the network name, address and QR code. Connect your phone to that network and scan the code, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other. The code contains only the control URL, including its port.
 - **NoMachine** — use the robot’s browser through its remote desktop. Downloads stay on the robot.
 
 Use **中文 / EN** in the header to switch languages. Local and Cloud remember the choice separately. Only the robot needs a bridge. Keep its wired link to the Pi connected. Local recording works without internet.
@@ -53,7 +53,9 @@ Use **SNAP Local**. Stop ordinary recording before monitoring, and stop monitori
 
 For automatic capture, configure [trigger-rules.yaml](trigger-integration.md) on the robot. Changes reload automatically. Check for **Auto trigger · 1 rule ready** before monitoring.
 
-1. Select the robot and the data topics you want to keep. Choose **Event Recorder**. Leave the trigger topic unselected. The defaults are 5 s before and 10 s after. **Before trigger (RAM)** offers 2, 3, 5 or 10 s. The 10 s option requires more free memory. **After trigger** offers 5, 10, 15 or 20 s.
+1. Choose **Event Recorder** and select the data topics to buffer. Leave the trigger topic unchecked. **Before trigger (RAM)** and **After trigger** each offer 5, 10, 15, 20, 30 or 40 seconds. Defaults are 5 seconds before and 10 after.
+
+   For 15 seconds or more before a trigger, SNAP sizes the buffers at startup using recent rate estimates. Refresh topics first. Keep the combined rate at or below **68 MiB/s for 30 s** or **51 MiB/s for 40 s** to allow 25% headroom. Incomplete estimates use the window’s maximum budget and cannot guarantee full history. Select fewer topics or shorten the pre-trigger window if needed. Post-trigger data streams to SSD.
 2. Choose **Start monitoring**. The Pi keeps a rolling history in RAM. Wait for **Ready for a trigger** before reproducing the issue. If you see **Waiting for data**, check the publishers.
 3. Wait for a new alarm or click **Trigger now** once for a manual test.
 4. Let **Saving event** finish. In **Recordings → View topics**, check trigger time, reason, counts and integrity warnings. Keep `event.yaml` with the download. After upload, click a trigger marker in the cloud **Preview** timeline to jump to it.

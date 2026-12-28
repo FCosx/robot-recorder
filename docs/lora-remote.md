@@ -1,6 +1,6 @@
 # SNAP · LoRa remote
 
-**English** | [简体中文](lora-remote.zh-CN.md) · v0.19.4
+**English** | [简体中文](lora-remote.zh-CN.md) · v0.20.0
 
 Complete the [robot setup](user-manual.md) first. The radio carries commands and status. Sensor data travels over Ethernet and recordings stay on the Pi. The operator laptop needs Linux, Python 3, OpenSSL and a paired USB radio. No ROS installation or Pi IP address is required.
 
@@ -10,7 +10,7 @@ If updating, stop the existing controller first with `python3 -B ~/robot-recorde
 
 ```bash
 curl -q -fL --retry 3 --retry-all-errors \
-  https://github.com/FCosx/robot-recorder/releases/download/v0.19.4/recorder-lora-remote.pyz \
+  https://github.com/FCosx/robot-recorder/releases/download/v0.20.0/recorder-lora-remote.pyz \
   -o recorder-lora-remote.pyz &&
 python3 recorder-lora-remote.pyz install
 ```
@@ -35,7 +35,9 @@ python3 -B ~/robot-recorder/tools/lora_recorder.py remote-stop
 
 ## Event monitoring
 
-1. Choose **Event Recorder** and select the topics to buffer. Choose 2, 3, 5 or 10 seconds before the trigger and 5, 10, 15 or 20 seconds after it. Defaults are 5 and 10 seconds.
+1. Choose **Event Recorder** and select the data topics to buffer. Leave the trigger topic unchecked. **Before trigger (RAM)** and **After trigger** each offer 5, 10, 15, 20, 30 or 40 seconds. Defaults are 5 seconds before and 10 after.
+
+   For 15 seconds or more before a trigger, SNAP sizes the buffers at startup using recent rate estimates. Refresh topics first. Keep the combined rate at or below **68 MiB/s for 30 s** or **51 MiB/s for 40 s** to allow 25% headroom. Incomplete estimates use the window’s maximum budget and cannot guarantee full history. Select fewer topics or shorten the pre-trigger window if needed. Post-trigger data streams to SSD.
 2. Click **Start monitoring** and wait for **Ready for a trigger**. The Pi buffers data in RAM. Wait for a [YAML rule](trigger-integration.md) on the robot or click **Trigger now** once. The manual trigger takes effect when it reaches the Pi.
 3. **Merge overlapping triggers** is on by default. Another trigger during capture or a click on **Extend event** extends the same bag. With merging off, triggers during capture are rejected.
 4. Click **Stop monitoring** on either page and wait for the Pi to return to idle. Stop before changing the window. Use **Refresh recordings** to verify saved events.

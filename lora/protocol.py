@@ -36,6 +36,8 @@ DOMAIN_STATUS_REQUEST = b'\x01'  # Opt in: old remotes retain their original sta
 UPLINK_STATUS_REQUEST = b'\x02'  # Includes domain, plus uplink in cloud flags bits 3–4.
 SOURCE_STATUS_REQUEST = b'\x03'  # Optional robot list. Earlier radios keep their exact frame layout.
 TRIGGER_STATUS_REQUEST = b'\x04'  # Opt-in rule and event telemetry.
+V6_STATUS_REQUEST = bytes([6])
+EXTENDED_STATUS_REQUEST = bytes([7])
 EVENT_STATUS_REQUEST = b'\x05'  # A3 adds control capability and merge to A2.
 CLOUD_UPLINKS = (None, 'router', 'wifi')
 ROBOT_DOMAIN = struct.Struct('!BBIB')  # confirmed, pending/255, revision, state flags
@@ -140,24 +142,25 @@ RESULT_TEXT = {
 RULE_STATES = (None, 'manual', 'waiting', 'ready', 'invalid', 'conflict', 'offline', 'latched')
 EVENT_PHASES = (None, 'WARMING', 'READY', 'CAPTURING', 'FINALIZING', 'COOLDOWN',
                 'DRAINING', 'WAITING')
-PRE_WINDOWS = (None, 2, 3, 5, 10)
-POST_WINDOWS = (None, 5, 10, 15, 20)
+# Keep old wire indices stable. 2/3 are decode-only for older agents.
+PRE_WINDOWS = (None, 2, 3, 5, 10, 15, 20, 30, 40)
+POST_WINDOWS = (None, 5, 10, 15, 20, 30, 40)
 
 
 def event_options(before, after, merge):
-    if (type(before) is not int or before not in PRE_WINDOWS[1:]
+    if (type(before) is not int or before not in PRE_WINDOWS[3:]
             or type(after) is not int or after not in POST_WINDOWS[1:] or type(merge) is not bool):
         raise ValueError('Invalid trigger window or merge setting')
     return bytes((before, after, int(merge)))
 
 
-def event_status(status, room):
+def event_status(status, room, extended=True):
     # Keep older clients strictly read-only. One extra byte only on request.
     event = status.get('event') or {}
     flags = (int(bool(status.get('event_available'))) | int(bool(event.get('merge'))) << 1
              | int(bool(status.get('event_retry_blocked'))) << 2
              | int(bool(status.get('event_retry_blocked_10s'))) << 3)
-    return bytes((0xA3, flags)) + trigger_status(status['robot_domain'], event, room - 1)[1:]
+    return bytes((0xA3, flags)) + trigger_status(status['robot_domain'], event, room - 1, extended)[1:]
 
 
 def read_event_status(data):
@@ -172,7 +175,7 @@ def read_event_status(data):
     return result
 
 
-def trigger_status(domain, event, room):
+def trigger_status(domain, event, room, extended=False):
     info = domain.get('trigger') or {}
     state, total, ready = info.get('state'), info.get('total', 0), info.get('ready', 0)
     if (state not in RULE_STATES or type(ready) is not int or type(total) is not int
@@ -186,7 +189,10 @@ def trigger_status(domain, event, room):
         phase = None
     before, after = event.get('before'), event.get('after')
     window = 0
-    if phase and before in PRE_WINDOWS and after in POST_WINDOWS:
+    supported = (extended is True or
+                 (extended == 'v6' and before in PRE_WINDOWS[:7] and after in POST_WINDOWS[:5]) or
+                 (before in PRE_WINDOWS[:5] and after in POST_WINDOWS[:5]))
+    if phase and supported and before in PRE_WINDOWS and after in POST_WINDOWS:
         window = PRE_WINDOWS.index(before) << 4 | POST_WINDOWS.index(after)
     header = bytes((0xA2, EVENT_PHASES.index(phase) << 4 | RULE_STATES.index(state),
                     total, ready, window))

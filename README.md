@@ -39,10 +39,12 @@ These are separate tests on the [documented hardware and workloads](docs/pi-vali
 3. For a rolling pre-trigger buffer and automatic capture, see [Event Recorder](docs/user-manual.md#event-recorder) and [automatic YAML triggers](docs/trigger-integration.md). Use **Trigger now** to try it without code.
 4. Optional extras include [LoRa remote control](docs/lora-remote.md) without an IP connection to the Pi and [cloud upload and playback](docs/user-manual.md#cloud-library).
 
-On the wired **SNAP Local** page, find the Wi-Fi name and address beside the clock status. Join that network on your phone and tap **QR code** on the wired page to scan the link, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other.
+On the wired **SNAP Local** page, tap **Wi-Fi** beside the clock to see the network name, address and QR code. Connect your phone to that network and scan the code, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other.
 
-## Upgrading to v0.19.4
+Choose 5, 10, 15, 20, 30 or 40 seconds on either side of a trigger. For 30 or 40 seconds of history, keep total bandwidth at or below 68 or 51 MiB/s respectively.
 
-From v0.19.3, update the [Pi executable and Local page](docs/recorder-executable.md) together. Existing v0.19.0 robot bridges and v0.19.2 LoRa clients remain compatible.
+## Upgrading to v0.20.0
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.19.4) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+Update the [Pi executable and Local page](docs/recorder-executable.md), Pi LoRa service and [LoRa laptop](docs/lora-remote.md) together for the new event windows. Keep the existing v0.19.0 robot bridge.
+
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.20.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
