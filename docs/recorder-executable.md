@@ -2,7 +2,7 @@
 
 **English** | [简体中文](recorder-executable.zh-CN.md)
 
-Operators follow the [user manual](user-manual.md). The [v0.21.0 ARM64 archive](https://github.com/FCosx/robot-recorder/releases/download/v0.21.0/robot-recorder-linux-aarch64.tar.gz) is a maintenance component for a prepared Pi 5 running Ubuntu 24.04.5, Python 3.12.3 and ROS 2 Jazzy. A blank Pi also requires provisioning of system services, dependencies, storage and external resources.
+Operators follow the [user manual](user-manual.md). The [v0.21.1 ARM64 archive](https://github.com/FCosx/robot-recorder/releases/download/v0.21.1/robot-recorder-linux-aarch64.tar.gz) is a maintenance component for a prepared Pi 5 running Ubuntu 24.04.5, Python 3.12.3 and ROS 2 Jazzy. A blank Pi also requires provisioning of system services, dependencies, storage and external resources.
 
 After updating, compare the address with `ip -4 -brief address show dev wlan0`. On the wired **SNAP Local** page, tap **Wi-Fi** beside the clock to see the network name, address and QR code. Connect your phone to that network and scan the code, or use **Copy URL**. Local has no login. Use a trusted network that allows devices to reach each other.
 
@@ -19,7 +19,7 @@ Install `snap-normal-recorder` and `snap-event-engine` as executables beside `ro
 2. Use the maintainer’s deployment procedure for the executable and matching external UI, helpers and resources. The source gate service controls robot input on TCP 7447. The matching `snap-source-gate.conf` drop-in is required by both `robot-recorder.service` and `robot-recorder-bridge.service`. Do not enable source selection without the matching gate. The archive includes unit templates. The prepared system supplies external resources and private configuration.
 3. Check the installed version and services. Update older robots and LoRa laptops separately as described in the guides. The cloud service is separate.
 
-Update the executable and page together. Rerun the current bridge installer while idle for domain scanning and rule details. For automatic triggers, follow the [YAML guide](https://github.com/FCosx/robot-recorder/blob/v0.21.0/docs/trigger-integration.md). Verify the automatic trigger status in Event Recorder. For event controls over LoRa, update the Pi LoRa service and the [operator laptop](https://github.com/FCosx/robot-recorder/blob/v0.21.0/docs/lora-remote.md). Older clients retain basic monitoring.
+Update the executable and page together. For domain scanning and rule details, upgrade bridges older than v0.21.0 while idle. For automatic triggers, follow the [YAML guide](https://github.com/FCosx/robot-recorder/blob/v0.21.1/docs/trigger-integration.md). Verify the automatic trigger status in Event Recorder. For event controls over LoRa, update the Pi LoRa service and the [operator laptop](https://github.com/FCosx/robot-recorder/blob/v0.21.1/docs/lora-remote.md). Older clients retain basic monitoring.
 
 ### Wired shutdown
 

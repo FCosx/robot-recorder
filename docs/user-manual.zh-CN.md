@@ -1,6 +1,6 @@
 # SNAP · 录制器使用手册
 
-[English](user-manual.md) | **简体中文** · v0.21.0
+[English](user-manual.md) | **简体中文** · v0.21.1
 
 机器人通过以太网发布 ROS 2 话题，树莓派将 MCAP 录制包保存到 SSD。能访问树莓派的设备都可以通过浏览器操作。
 
@@ -18,11 +18,11 @@
 
 ### 3. 每台机器人安装一次桥接程序
 
-使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。旧版桥接需要在空闲时重装一次，才能扫描域和查看规则详情。
+使用平时运行 ROS 的账号，在机器人终端从 GitHub 下载安装器。早于 v0.21.0 的桥接需要在空闲时重装一次，才能扫描域和查看规则详情。
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.1/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
@@ -68,7 +68,7 @@ bash /tmp/install_robot_bridge.sh
 ## 安全关机
 
 1. 停止普通录制或事件监测，等文件保存和下载完成。等待上传完成或先停止上传。
-2. 在套装有线网络内打开 [SNAP Local](http://192.168.1.182:8080/)，点击顶部电源图标，30 秒内点击 **确认关机**。关机会断开所有用户，无需 PIN。
+2. 在套装有线网络内打开 [SNAP Local](http://192.168.1.182:8080/)，点击顶部电源图标，30 秒内点击 **确认关机**。无需 PIN。确认框会提示“关机后需手动重新开机。”
 3. 确认树莓派已关机后再断电。网页断开本身不能证明关机完成。
 
 使用树莓派 Wi-Fi 地址或 LoRa 页面时没有关机按钮。维护人员也可通过 SSH 关机
@@ -123,7 +123,7 @@ ssh recorder@robot-recorder.local 'ip -4 -brief address show dev eth0'
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.1/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

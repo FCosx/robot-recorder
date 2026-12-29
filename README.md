@@ -43,10 +43,12 @@ On the wired **SNAP Local** page, tap **Wi-Fi** beside the clock to see the netw
 
 Choose 5, 10, 15, 20, 30 or 40 seconds on either side of a trigger. For 30 or 40 seconds of history, keep total bandwidth at or below 80 or 60 MiB/s respectively.
 
-## Upgrading to v0.21.0
+## Upgrading to v0.21.1
+
+The shutdown dialog now says “You’ll need to turn it back on manually.” Robots with the v0.21.0 bridge need no reinstall.
 
 Open **SNAP Local → Event Recorder → Rules** to check topics, trigger and rearm conditions, and the last match. When idle, use the power icon on the bundle’s wired network to confirm shutdown.
 
-Update the [Pi executable and Local page](docs/recorder-executable.md) and [LoRa client](docs/lora-remote.md). For domain scanning and rule details, rerun the [bridge installer](docs/user-manual.md) once while the robot is idle.
+Update the [Pi executable and Local page](docs/recorder-executable.md) and [LoRa client](docs/lora-remote.md). For bridges older than v0.21.0, rerun the [bridge installer](docs/user-manual.md) once while the robot is idle.
 
-[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.21.0) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)
+[Release and checksums](https://github.com/FCosx/robot-recorder/releases/tag/v0.21.1) · [Validation](docs/pi-validation.md) · [Pi maintenance](docs/recorder-executable.md) · [Bridge packages](bridge-packages/README.md) · [Notices](THIRD_PARTY_NOTICES.md)

@@ -1,6 +1,6 @@
 # SNAP · Recorder user manual
 
-**English** | [简体中文](user-manual.zh-CN.md) · v0.21.0
+**English** | [简体中文](user-manual.zh-CN.md) · v0.21.1
 
 The robot publishes ROS 2 topics over Ethernet. The Pi saves MCAP bags on its SSD. Any computer that can reach the Pi can control it from a browser.
 
@@ -18,11 +18,11 @@ Start the normal sensors and ROS 2 applications. Leave them running for domain d
 
 ### 3. Install the bridge once on each robot
 
-Use the robot’s regular ROS account. Download the installer from **GitHub** in a terminal on the robot. For domain scanning and rule details, rerun this step once while idle on robots with an older bridge.
+Use the robot’s regular ROS account. Download the installer from **GitHub** in a terminal on the robot. For domain scanning and rule details, rerun this step once while idle on robots with a bridge older than v0.21.0.
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/install_robot_bridge.sh \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.1/tools/install_robot_bridge.sh \
   -o /tmp/install_robot_bridge.sh &&
 bash /tmp/install_robot_bridge.sh
 ```
@@ -68,7 +68,7 @@ Open **Event Recorder → Rules** to check the topic, trigger and rearm conditio
 ## Safe shutdown
 
 1. Stop recording or monitoring. Wait for saving and downloads to finish. Finish or stop uploads.
-2. On the bundle’s wired LAN, open [SNAP Local](http://192.168.1.182:8080/). Click the power icon at the top, then **Shut down** within 30 seconds. This disconnects everyone. No PIN is required.
+2. On the bundle’s wired LAN, open [SNAP Local](http://192.168.1.182:8080/). Click the power icon at the top, then **Shut down** within 30 seconds. No PIN is required. The confirmation reads “You’ll need to turn it back on manually.”
 3. Verify that the Pi has shut down before removing power. A disconnected page alone cannot confirm shutdown.
 
 The Wi-Fi address and LoRa page have no shutdown control. Maintainers can also use SSH.
@@ -123,7 +123,7 @@ A wired **browser-only** Linux laptop without a recorder address can use this ne
 
 ```bash
 curl -q -fL --retry 2 --connect-timeout 5 --max-time 60 \
-  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.0/tools/robot_network.py \
+  https://raw.githubusercontent.com/FCosx/robot-recorder/setup-v0.21.1/tools/robot_network.py \
   -o /tmp/robot_recorder_network.py &&
 python3 -B /tmp/robot_recorder_network.py
 ```

@@ -1,6 +1,6 @@
 # SNAP · Automatic triggers with YAML
 
-**English** | [简体中文](trigger-integration.zh-CN.md) · v0.21.0
+**English** | [简体中文](trigger-integration.zh-CN.md) · v0.21.1
 
 If a ROS 2 topic already reports the alarm, edit one YAML file on the robot. The Pi buffers and saves your selected topics. To try a manual capture, use **Trigger now** without configuring a rule.
 

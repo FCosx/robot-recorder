@@ -1,6 +1,6 @@
 # SNAP · 用 YAML 自动触发录制
 
-[English](trigger-integration.md) | **简体中文** · v0.21.0
+[English](trigger-integration.md) | **简体中文** · v0.21.1
 
 在机器人的 ROS 2 话题中已经能读到报警时，只需编辑 YAML。树莓派负责缓存和保存。若只想手动试录，直接用 **Trigger now**。
 

@@ -1,6 +1,13 @@
-# Corrected Zenoh bridge packages — Pi main
+# Robot bridge packages
 
-The prepared Pi serves verified x86_64 and ARM64 source-bridge packages for ROS 2 Humble/Jazzy (glibc 2.35 or newer). Users run the manual's setup command; no compilation is required. Matching archives are included in [Pi v0.18.1](https://github.com/FCosx/robot-recorder/releases/tag/v0.18.1). The catalog pins upstream Zenoh 1.10.1, the combined patch, archive checksums and binary checksums. Archives include BUILD.json and upstream notices.
+| Component | Version | Where to find it |
+| --- | --- | --- |
+| SNAP robot installer | v0.21.1 | [Setup script](../tools/install_robot_bridge.sh) · [Installation guide](../docs/user-manual.md) |
+| Zenoh ROS 2 DDS runtime | 1.10.1 · route-listener-v2 | [Package checksums](manifest.json) · [Latest release assets](https://github.com/FCosx/robot-recorder/releases/latest) |
+
+The installer downloads the SNAP scripts and YAML rule support from the pinned setup tag. It can reuse a verified runtime or fetch the matching x86_64 or ARM64 package from the prepared Pi. ROS 2 Humble and Jazzy are supported with glibc 2.35 or newer. The runtime version changes only when the bridge binary changes.
+
+**中文** · 安装请按[使用手册](../docs/user-manual.zh-CN.md)运行 [SNAP 桥接安装器](../tools/install_robot_bridge.sh)。此目录保存 Zenoh 预编译包的校验清单。SNAP 安装器与 Zenoh 内核分别版本管理。已安装 v0.21.0 桥接的机器人无需为本次关机提示更新重装。
 
 **route-listener-v2** retains the listener-lifetime duplication correction and uses live VOLATILE history for Image/CompressedImage routes. Calibration/TF and other non-image retained topics keep their semantics. Source setup provisions bounded 4-MiB DDS receive buffers and persists a sufficient kernel ceiling, including when the runtime ceiling was already sufficient. Higher runtime/managed limits are preserved; unmanaged configuration is not overwritten. No robot routes, publishers or workspaces are changed.
 
